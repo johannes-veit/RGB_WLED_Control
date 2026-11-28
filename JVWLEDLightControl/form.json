@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "v0.1.0 – Diagnoseversion. Keine WLED-Schreibbefehle möglich."
+      "caption": "v0.1.1 – Diagnoseversion. Keine WLED-Schreibbefehle möglich."
     },
     {
       "type": "SelectInstance",
