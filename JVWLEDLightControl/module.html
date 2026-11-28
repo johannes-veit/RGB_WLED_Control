@@ -1,7 +1,7 @@
 <style>
-#jvwl{box-sizing:border-box;width:100%;height:var(--jvwl-h,calc(100dvh - 4px));min-height:0;max-height:100dvh;display:flex;flex-direction:column;gap:4px;padding:5px;background:#e9e9e9;color:#080808;font:15px Arial,Helvetica,sans-serif;overflow:hidden}
+#jvwl{box-sizing:border-box;width:100%;height:auto;min-height:0;display:flex;flex-direction:column;gap:4px;padding:5px;background:#e9e9e9;color:#080808;font:15px Arial,Helvetica,sans-serif;overflow:visible}
 #jvwl *,#jvwl *::before,#jvwl *::after{box-sizing:border-box}
-#jvwl .panel{background:#fff;border-radius:6px;box-shadow:0 1px 5px #0002;padding:6px;display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;min-height:0;overflow:hidden}
+#jvwl .panel{background:#fff;border-radius:6px;box-shadow:0 1px 5px #0002;padding:6px;display:flex;flex-direction:column;gap:5px;flex:none;min-width:0;min-height:0;overflow:visible}
 #jvwl .row{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;flex:none}
 #jvwl button{font:inherit;color:#111;min-height:34px;border:0;border-radius:5px;background:#ededed;padding:5px 9px;white-space:nowrap;touch-action:manipulation;cursor:pointer;appearance:none;-webkit-appearance:none}
 #jvwl button.active{background:#00c8ad}#jvwl button:disabled{opacity:.48;cursor:default}
@@ -16,18 +16,18 @@
 #jvwl .tabs{display:grid;grid-template-columns:1fr 1fr auto;gap:4px;min-width:0;flex:none}#jvwl .tabs button{min-width:0;font-size:13px;padding:5px 4px;overflow:hidden;text-overflow:ellipsis}
 #jvwl .dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #0002;margin-right:4px;vertical-align:baseline}
 #jvwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none}#jvwl .modes button{min-height:31px;font-size:13px;padding:3px}
-#jvwl .body{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;gap:4px}
-#jvwl .stage{flex:1;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden;padding:7px;container-type:size}
-#jvwl .wheel{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle closest-side,#fff 0%,#fff0 100%),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);touch-action:none;cursor:crosshair;max-width:100%;max-height:100%}
+#jvwl .body{display:flex;flex:none;flex-direction:column;min-height:0;min-width:0;gap:4px}
+#jvwl .stage{flex:none;min-width:0;min-height:0;display:grid;place-items:center;overflow:visible;padding:9px;container-type:inline-size}
+#jvwl .wheel{position:relative;width:var(--jvwl-wheel,100%);height:auto;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle closest-side,#fff 0%,#fff0 100%),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);touch-action:none;cursor:crosshair;max-width:100%}
 #jvwl .wheel[aria-disabled=true]{cursor:default}#jvwl .marker{position:absolute;width:18px;height:18px;border:3px solid white;box-shadow:0 0 2px 1px #3338;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
 #jvwl .lower{display:grid;gap:3px;flex:none;min-width:0}#jvwl .lower .row{font-size:13px}#jvwl input[type=range]{width:100%;min-width:0;accent-color:#00bda4;margin:0;height:29px;touch-action:pan-y}#jvwl .number{font-size:13px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
 #jvwl .copy{width:100%;font-size:12px;min-height:32px;padding:4px 5px}
 #jvwl .whitebox{width:100%;max-width:460px;padding:4px;display:grid;gap:10px}
-#jvwl .cct{height:clamp(35px,12cqh,96px);border-radius:8px;background:linear-gradient(90deg,#ffb15e,#fff4db,#b7d5ff);border:1px solid #0001}
+#jvwl .cct{height:64px;border-radius:8px;background:linear-gradient(90deg,#ffb15e,#fff4db,#b7d5ff);border:1px solid #0001}
 #jvwl .sub{font-size:12px;color:#555}#jvwl .alert{font-size:12px;color:#a22;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 #jvwl [hidden]{display:none!important}
 #jvwl .locked-icon{color:#8b4b10}
-#jvwl.jvwl-wide .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,29%);gap:10px;align-items:stretch}
+#jvwl.jvwl-wide .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,29%);gap:8px;align-items:center}
 #jvwl.jvwl-wide .lower{align-content:center;gap:8px}
 #jvwl.jvwl-wide .lower .row{flex-wrap:wrap}
 #jvwl.jvwl-wide .lower input{order:3;flex:1 0 100%}
@@ -69,24 +69,49 @@ const side=()=>state&&state.linked?'Both':tab;
 const devices=()=>state&&state.probe&&state.probe.devices||{};
 const selected=()=>devices()[state&&state.linked?'Front':tab];
 const allowed=()=>!!(state&&state.writeEnabled&&!pending&&typeof requestAction==='function');
+// The SDK may embed this content in a short, fixed-height iframe. Its own
+// innerHeight is not a reliable measure of the phone's available height.
+// Size from width, with a top-level screen-height cap only. No ancestor
+// height clamp, no container size containment, no hidden overflow.
 function fit(){
+    const w=root.clientWidth;
+    if(w<80)return;
     const rect=root.getBoundingClientRect();
-    let bottom=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:window.innerHeight;
-    // In a scrollable host tile respect its visible lower boundary.
-    for(let p=root.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
-        const c=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(c.overflowY)&&p.clientHeight>0)bottom=Math.min(bottom,p.getBoundingClientRect().bottom);
+    let usable=0;
+    try{
+        if(window===window.top){
+            const v=window.visualViewport;
+            usable=(v?v.offsetTop+v.height:window.innerHeight)-Math.max(0,rect.top)-12;
+        }else{
+            const f=window.frameElement;
+            if(f){
+                const v=window.parent.visualViewport;
+                usable=(v?v.offsetTop+v.height:window.parent.innerHeight)-Math.max(0,f.getBoundingClientRect().top)-12;
+            }
+        }
+    }catch(e){}
+    // In a sandboxed/mobile host use physical screen CSS height, not iframe height.
+    if(!usable||usable<100)usable=Math.max(180,(window.screen.availHeight||window.screen.height||720)-155);
+    const wide=w>=510||(w>=420&&usable<350);
+    root.classList.toggle('jvwl-wide',wide);
+    // Keep an intrinsically visible wheel in short SDK hosts. The host can
+    // resize its outer tile; shrinking the wheel to zero is never useful.
+    const overhead=wide?138:174;
+    const available=Math.max(132,Math.floor(usable-overhead));
+    const stage=el('stage');
+    const width=Math.max(0,stage.clientWidth-18);
+    if(width>0){
+        const diameter=Math.min(width,available);
+        root.style.setProperty('--jvwl-wheel',Math.floor(diameter)+'px');
     }
-    // Same-origin embedded SDK: account for host header/tile position if available.
-    try{if(window.frameElement){const f=window.frameElement.getBoundingClientRect(),v=window.parent.visualViewport;bottom=Math.min(bottom,(v?v.offsetTop+v.height:window.parent.innerHeight)-Math.max(0,f.top));}}catch(e){}
-    const h=Math.max(0,Math.floor(bottom-Math.max(0,rect.top)-(rect.top>1?8:0)));
-    if(h>=160)root.style.setProperty('--jvwl-h',h+'px');
-    root.classList.toggle('jvwl-wide',root.clientWidth>=550&&root.clientWidth>root.clientHeight*1.14);
-    sizeWheel();
 }
-function sizeWheel(){const stage=el('stage'),wheel=el('wheel');if(wheel.hidden)return;let n=Math.max(0,Math.floor(Math.min(stage.clientWidth-14,stage.clientHeight-14)));if(n>0){wheel.style.width=n+'px';wheel.style.height=n+'px';}}
 let raf=0;function scheduleFit(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;fit();});}
 window.addEventListener('resize',scheduleFit);if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleFit);
-if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>sizeWheel());observer.observe(el('stage'));}
+if(typeof ResizeObserver==='function'){
+    let lastWidth=0;
+    const observer=new ResizeObserver(()=>{const w=root.clientWidth;if(w!==lastWidth){lastWidth=w;scheduleFit();}});
+    observer.observe(root);
+}
 function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;render();}}
 function hsv(rgb){let [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;}return [h/6,max?d/max:0];}
 function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').hidden=false;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}

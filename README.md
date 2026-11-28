@@ -1,6 +1,6 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.2.1 / Build 5 – kontrollierter Schreibtest
+## v0.2.2 / Build 6 – kontrollierter Schreibtest
 Eigenständige IP-Symcon-9.0-Bibliothek. Schreibtest standardmäßig AUS. Keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Keine produktive Freigabe.
 
 ### Inbetriebnahme
@@ -30,3 +30,6 @@ Die tatsächliche Diagnose bestätigte beide Controller bereits isoliert. Keine 
 
 ### Visualisierung v0.2.1
 Kompakte Kachel ohne doppelte Überschrift oder dauerhafte Statuszeilen. Schiebeschalter für logische Synchronisierung, kompakte EIN/AUS- und Diagnose-Symbole, maximal verfügbarer Farbkreis ohne feste 220-px-Obergrenze. Höhe aus sichtbarem Viewport/Hostbereich, Querformat mit seitlichen Reglern. Ampelsperre und Fehler weiterhin sichtbar; keine Änderung an PHP, Schreibfreigabe oder WLED-Konfiguration. Layout in echter Symcon-App erneut prüfen.
+
+### Visualisierung v0.2.2
+Korrigiert den Android-Screenshot: intrinsische Kachelhöhe statt zirkulärer Begrenzung auf die eigene SDK-Framehöhe, Farbkreis nach verfügbarer Breite und äußerer Viewport-Höhe. Kein Abschneiden durch overflow:hidden oder container-type:size. Bei fest gespeicherter, zu kleiner äußerer Symcon-Kachel muss deren Rasterhöhe einmalig in der Visualisierung angepasst werden. PHP und Ampelvorrang unverändert.

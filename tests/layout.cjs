@@ -18,11 +18,12 @@ const state={reason:'',fault:'',notice:'Istzustände bestätigt',writeEnabled:tr
       const r=id=>document.getElementById(id).getBoundingClientRect();
       let host=document.getElementById('host'),root=r('jvwl'),stage=r('jvwl-stage'),wheel=r('jvwl-wheel'),copy=r('jvwl-copy');
       return {scroll:host.scrollHeight-host.clientHeight,root:root.height,wheel:wheel.width,wheelHeight:wheel.height,
-       available:Math.min(stage.width-14,stage.height-14),copyBottom:copy.bottom,hostBottom:host.getBoundingClientRect().bottom};
+       available:stage.width-18,copyBottom:copy.bottom,hostBottom:host.getBoundingClientRect().bottom};
     });
     assert(m.scroll<=1,JSON.stringify({name,w,h,m}));
     assert(Math.abs(m.wheel-m.wheelHeight)<=1,JSON.stringify(m));
-    assert(m.wheel>=m.available-2,JSON.stringify(m));
+    assert(m.wheel<=m.available+2,JSON.stringify(m));
+    if(w===390)assert(m.wheel>=m.available-3,JSON.stringify(m));
     assert(m.copyBottom<=m.hostBottom,JSON.stringify(m));
     assert(m.wheel>=100,JSON.stringify(m));
     await page.locator('#jvwl-Rear-tab').click();
@@ -40,6 +41,15 @@ const state={reason:'',fault:'',notice:'Istzustände bestätigt',writeEnabled:tr
     console.log(name,w,h,Math.round(m.wheel)+'px wheel, no scroll');
     await page.close();
    }
+   const page=await browser.newPage({viewport:{width:390,height:844}});
+   await page.setContent('<iframe id="tile" style="width:330px;height:176px;border:0"></iframe>');
+   const frame=page.frames()[1];
+   await frame.setContent('<style>html,body{margin:0}</style>'+source.replace('__INITIAL__',JSON.stringify(state)));
+   await frame.waitForTimeout(100);
+   const inner=await frame.evaluate(()=>({wheel:document.getElementById('jvwl-wheel').getBoundingClientRect().width,copy:document.getElementById('jvwl-copy').getBoundingClientRect().bottom,root:document.getElementById('jvwl').getBoundingClientRect().height}));
+   assert(inner.wheel>=220,JSON.stringify(inner));assert(inner.copy<=inner.root+2,JSON.stringify(inner));assert(inner.root>176,JSON.stringify(inner));
+   console.log(name,'short SDK frame retains intrinsic wheel',inner);
+   await page.close();
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exit(1);});
