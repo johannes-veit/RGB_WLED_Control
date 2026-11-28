@@ -1,0 +1,133 @@
+<?php
+declare(strict_types=1);
+trait JVWLControl
+{
+    private function fixedDevices(): bool
+    {
+        // JVAmpel 1.2.23 has these exact devices hardcoded. No arbitrary write destinations.
+        return $this->ReadPropertyString('FrontIP')==='192.168.103.91' &&
+            $this->ReadPropertyString('RearIP')==='192.168.103.92' &&
+            strtolower($this->ReadPropertyString('FrontMAC'))==='8c8c290df2ec' &&
+            strtolower($this->ReadPropertyString('RearMAC'))==='007007c90d6c';
+    }
+    private function uniqueOwner(): bool
+    {
+        return count(IPS_GetInstanceListByModuleID('{25C467B7-0A4F-4EBC-BC8B-4A903F50AE49}'))===1;
+    }
+    private function token(array $s): string
+    {
+        $changed=[];
+        foreach($s['mapping']??[] as $id)if(IPS_VariableExists($id))$changed[$id]=IPS_GetVariable($id)['VariableChanged']??0;
+        return hash('sha256',json_encode([$s,$changed,$this->ReadAttributeString('Revision')],JSON_THROW_ON_ERROR));
+    }
+    private function newRevision(): void
+    {
+        $this->WriteAttributeString('Revision',bin2hex(random_bytes(12)));
+    }
+    /** Parallel requests; no redirects, no retry, no write except the pure planner's bodies. */
+    private function exchange(array $sides,array $bodies=[]): array
+    {
+        $out=[];$handles=[];$mh=curl_multi_init();
+        try{
+            foreach($sides as $side){
+                if(!in_array($side,['Front','Rear'],true))throw new RuntimeException('Invalid side');
+                $ch=curl_init('http://'.$this->ReadPropertyString($side.'IP').'/json/si');
+                if($ch===false)throw new RuntimeException('curl init');
+                $handles[$side]=$ch;
+                $opts=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROXY=>'',
+                    CURLOPT_CONNECTTIMEOUT_MS=>100,CURLOPT_TIMEOUT_MS=>250,CURLOPT_NOSIGNAL=>true];
+                if(isset($bodies[$side]))$opts+=[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($bodies[$side],JSON_THROW_ON_ERROR),CURLOPT_HTTPHEADER=>['Content-Type: application/json']];
+                else $opts[CURLOPT_HTTPGET]=true;
+                if(!curl_setopt_array($ch,$opts)||curl_multi_add_handle($mh,$ch)!==CURLM_OK)throw new RuntimeException('curl setup');
+            }
+            do{
+                $code=curl_multi_exec($mh,$running);
+                if($code!==CURLM_OK)throw new RuntimeException('curl multi');
+                if($running)curl_multi_select($mh,0.01);
+            }while($running);
+            foreach($handles as $side=>$ch){
+                $raw=curl_multi_getcontent($ch);
+                $doc=is_string($raw)&&strlen($raw)<=65536&&curl_errno($ch)===0&&curl_getinfo($ch,CURLINFO_HTTP_CODE)===200?json_decode($raw,true):null;
+                $out[$side]=is_array($doc)?JVWLGuard::parse($doc,strtolower($this->ReadPropertyString($side.'MAC'))):null;
+            }
+        }finally{
+            foreach($handles as $ch){curl_multi_remove_handle($mh,$ch);curl_close($ch);}
+            curl_multi_close($mh);
+        }
+        return $out;
+    }
+    private function readDevices(): array
+    {
+        return $this->exchange(['Front','Rear']);
+    }
+    private function stillAllowed(string $token,int $amp): bool
+    {
+        [$s]=$this->local();
+        return $this->ReadPropertyBoolean('EnableExperimentalWrite')&&$this->ReadAttributeString('Fault')===''&&
+            $this->fixedDevices()&&$this->uniqueOwner()&&($s['ampelInstance']??0)===$amp&&
+            JVWLGuard::reason($s)===''&&hash_equals($this->token($s),$token);
+    }
+    private function Manual(string $json): void
+    {
+        $own='JVWLManual'.$this->InstanceID;
+        if(!IPS_SemaphoreEnter($own,0))return;
+        $issued=false;$ampLock=null;$ampHeld=false;
+        try{
+            $cmd=json_decode($json,true,16,JSON_THROW_ON_ERROR);
+            if(!is_array($cmd)||!is_string($cmd['token']??null))throw new InvalidArgumentException('Ungültiger Befehl');
+            $token=$cmd['token'];[$s]=$this->local();$amp=(int)($s['ampelInstance']??0);
+            if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang oder alte Bedienung – Befehl verworfen');
+            $previous=json_decode($this->ReadAttributeString('ProbeData'),true)['devices']??[];
+            if(!JVWLLighting::usable($previous))throw new RuntimeException('Zuerst Istzustand prüfen');
+            $memory=json_decode($this->ReadAttributeString('PowerMemory'),true)?:[true,true];
+            // Logical linking is local only, never touches the WLED network.
+            if(($cmd['op']??null)==='link'){
+                $p=JVWLLighting::plan($previous,$cmd,$this->ReadAttributeBoolean('Linked'),$memory);
+                $this->WriteAttributeBoolean('Linked',$p['linked']);
+                $this->WriteAttributeString('Notice','Bedienmodus geändert');
+                $this->newRevision();return;
+            }
+            $fresh=$this->readDevices();
+            if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
+            if(!JVWLLighting::usable($fresh))throw new RuntimeException('WLED-Zustand ungültig oder offline');
+            // Stale displayed state must not turn a deliberate ON into an OFF or copy old data.
+            if($fresh!==$previous){
+                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$fresh],JSON_THROW_ON_ERROR));
+                throw new RuntimeException('Istzustand geändert – bitte Bedienung erneut auslösen');
+            }
+            $p=JVWLLighting::plan($fresh,$cmd,$this->ReadAttributeBoolean('Linked'),$memory);
+            if($p['bodies']!==[]){
+                $ampLock='JVWledWatchdog'.$amp;
+                $ampHeld=IPS_SemaphoreEnter($ampLock,0);
+                if(!$ampHeld||!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
+                // No reads or retries under the shared lock. An HTTP timeout is not proof of cancellation.
+                $issued=true;
+                $reply=$this->exchange(array_keys($p['bodies']),$p['bodies']);
+                IPS_SemaphoreLeave($ampLock);$ampHeld=false;
+                if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Übertragung geändert');
+                foreach($p['bodies'] as $side=>$body)if(($reply[$side]??null)!==$p['after'][$side])
+                    throw new RuntimeException('Schreibantwort nicht eindeutig bestätigt: '.$side);
+            }
+            $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
+            $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
+            $this->WriteAttributeString('Notice','Lichtzustand bestätigt');
+        }catch(Throwable $e){
+            $this->WriteAttributeString('Notice',$e->getMessage());
+            if($issued)$this->WriteAttributeString('Fault','Schreibzustand unklar – Testbetrieb gesperrt. Keine automatische Wiederholung.');
+        }finally{
+            if($ampHeld)IPS_SemaphoreLeave($ampLock);
+            $this->newRevision();IPS_SemaphoreLeave($own);$this->publish();
+        }
+    }
+    /** Explicit operator acknowledgment; not a replay, not an automatic recovery. */
+    public function Acknowledge(): void
+    {
+        if($this->ReadPropertyBoolean('EnableExperimentalWrite'))return;
+        $this->Probe();
+        [$s]=$this->local();
+        $p=json_decode($this->ReadAttributeString('ProbeData'),true);
+        if(JVWLGuard::reason($s)===''&&JVWLLighting::usable($p['devices']??[])&&time()-($p['at']??0)<=3){
+            $this->WriteAttributeString('Fault','');$this->newRevision();$this->publish();
+        }
+    }
+}

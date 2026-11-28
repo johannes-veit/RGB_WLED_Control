@@ -35,7 +35,10 @@ final class JVWLGuard
             ||!is_int($seg['fx']??null)||!is_int($s['pl']??null)
             ||!is_bool($udp['send']??null)||!is_int($udp['sgrp']??null)||!is_int($udp['rgrp']??null)) return null;
         foreach($c as $v) if(!is_int($v)||$v<0||$v>255) return null;
+        if(($seg['id']??0)!==0) return null;
+        if(count($c)===3)$c[]=0;
         return ['on'=>$s['on'],'bri'=>$s['bri'],'col'=>array_values($c),'cct'=>$seg['cct'],
+            'segmentOn'=>($seg['on']??true)===true,'night'=>($s['nl']['on']??false)===true,
             'fx'=>$seg['fx'],'pl'=>$s['pl'],'live'=>($info['live']??false)===true,
             'udp'=>['send'=>$udp['send'],'sgrp'=>$udp['sgrp'],'rgrp'=>$udp['rgrp']]];
     }

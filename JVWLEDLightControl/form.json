@@ -2,7 +2,12 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "v0.1.2 – Einrichtung bei geschlossenem Tor möglich. Ausschließlich lesend."
+      "caption": "v0.2.0 – experimentelle Lichtbedienung. Standardmäßig nur Lesen."
+    },
+    {
+      "type": "CheckBox",
+      "name": "EnableExperimentalWrite",
+      "caption": "Schreibtest aktivieren (nur kontrollierte Hardwaretests; Ampel-Risiko beachten)"
     },
     {
       "type": "SelectInstance",
@@ -50,6 +55,11 @@
       "type": "Button",
       "caption": "Einrichtung prüfen / WLED-Istzustände lesen",
       "onClick": "JVWL_Probe($id);"
+    },
+    {
+      "type": "Button",
+      "caption": "Schreibfehler quittieren (Schreibtest vorher deaktivieren)",
+      "onClick": "JVWL_Acknowledge($id);"
     }
   ]
 }

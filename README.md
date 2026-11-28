@@ -1,7 +1,7 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.1.2 / Build 3 – ausschließlich lesende Diagnose
-Eigenständige IP-Symcon-9.0-Bibliothek. Kein WLED-Schreibpfad, keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Die Kachel dient aktuell zur Inbetriebnahme, nicht zur Lichtsteuerung.
+## v0.2.0 / Build 4 – kontrollierter Schreibtest
+Eigenständige IP-Symcon-9.0-Bibliothek. Schreibtest standardmäßig AUS. Keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Keine produktive Freigabe.
 
 ### Inbetriebnahme
 1. Modulverwaltung: Repository https://github.com/johannes-veit/RGB_WLED_Control hinzufügen.
@@ -23,4 +23,7 @@ Referenz JVAmpel 1.2.23 Build 29. Der vorhandene Ampelstatus ist Text, kein stab
 - Reiter LED vorne: „Lichtfarbe von LED hinten übernehmen“; Reiter LED hinten: „Lichtfarbe von LED vorne übernehmen“.
 - Kopiert einmalig den aktuellen bestätigten manuellen Farbzustand (RGB bzw. Weißlicht einschließlich CCT) der anderen Zone. Keine Änderung von Helligkeit, EIN/AUS, logischem Sync-Modus oder UDP-Konfiguration; bei ausgeschalteter Zielzone bleibt sie aus.
 - Quelle und Ziel anhand frischer, gültiger Istzustände bestimmen; keine Ampelfarben oder zwischengespeicherten Ampelzustände übernehmen. Bei identischer Farbe keinen Schreibbefehl senden. Höchstens ein manueller Schreibbefehl an die Zielzone, nur über die zentrale Vorrangprüfung; während Ampelphase/Wiederherstellung oder unklarer Freigabe gesperrt. Kein Replay, kein automatisches Nachsynchronisieren.
-- Abnahmetests: beide Kopierrichtungen, RGB und CCT, Ziel AUS, unterschiedliche Helligkeit, identische Farben, Torstart zwischen Lesen und Schreiben, fehlende Gerätebestätigung. Noch nicht in der ausschließlich lesenden Diagnoseversion implementiert.
+- Abnahmetests: beide Kopierrichtungen, RGB und CCT, Ziel AUS, unterschiedliche Helligkeit, identische Farben, Torstart zwischen Lesen und Schreiben, fehlende Gerätebestätigung. Im kontrollierten Schreibtest implementiert. Hardwaretests ausstehend.
+
+### Schreibtest v0.2.0
+Die tatsächliche Diagnose bestätigte beide Controller bereits isoliert. Keine UDP-Schreibbefehle. Logischer Sync-Modus ohne Netzverkehr; nächste gemeinsame Bedienaktion setzt beide Zonen. RGB/CCT, Helligkeit, Hauptschalter, individuelle Schalter und einmalige Farbübernahme implementiert. Erst mit ausdrücklich gesetztem Test-Schalter und aktuellem Istzustand möglich. GET /json/si parallel, danach maximal ein POST je Ziel an /json/si mit v:true, unter vorhandener nicht priorisierter Ampel-Semaphore. Eine unbestätigte Antwort sperrt weitere Schreibzugriffe persistent. Quittierung nur bei deaktiviertem Schreibtest und erneuter Diagnose. Keine automatischen Schreibbefehle bei Neustart, Torfahrt oder Wiederherstellung. Bei geänderten Istwerten wird die erste Aktion verworfen und die Anzeige aktualisiert. Während Ampelphasen zeigt die Kachel nur letzte manuelle Messwerte, keine Live-Ampelfarben. Achtung: Bereits abgesendete HTTP-Pakete und physisch noch nicht gemeldeter Torstart bleiben Restrisiken. Keine produktive Nutzung vor Hardwaretest; keine Garantie einer verzögerungsfreien Ampel. Die reale Symcon-Kachel und Schreibantworten müssen vor Ort verifiziert werden.

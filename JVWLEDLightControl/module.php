@@ -1,15 +1,19 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Guard.php';
+require_once __DIR__.'/Lighting.php';
+require_once __DIR__.'/Control.php';
 
 class JVWLEDLightControl extends IPSModuleStrict
 {
+    use JVWLControl;
     private const GATE='{8193BC5B-9A6A-48A3-A70C-B69A73472328}';
     private const AMPEL='{AF82C291-662E-46F8-99AE-3CD478B1EB5D}';
     private const LIB='{CA932BF7-2B80-429B-9FC7-D7DC85FBF607}';
     public function Create(): void
     {
         parent::Create();
+        $this->RegisterPropertyBoolean('EnableExperimentalWrite',false);
         $this->RegisterPropertyInteger('GateInstance',0);
         $this->RegisterPropertyInteger('AmpelInstance',0);
         $this->RegisterPropertyString('FrontIP','192.168.103.91');
@@ -19,6 +23,11 @@ class JVWLEDLightControl extends IPSModuleStrict
         $this->RegisterAttributeString('Subscriptions','[]');
         $this->RegisterAttributeString('Last','');
         $this->RegisterAttributeString('ProbeData','');
+        $this->RegisterAttributeBoolean('Linked',false);
+        $this->RegisterAttributeString('PowerMemory','[true,true]');
+        $this->RegisterAttributeString('Revision','');
+        $this->RegisterAttributeString('Fault','');
+        $this->RegisterAttributeString('Notice','');
         $this->SetVisualizationType(1);
     }
     private function instance(string $property,string $type): int
@@ -92,6 +101,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         $this->RegisterVariableString('Status','Status',[],0);
         $this->RegisterVariableString('Diagnose','Diagnose',[],1);
         $this->WriteAttributeString('ProbeData','');
+        $this->WriteAttributeString('Revision',bin2hex(random_bytes(12)));
         $old=json_decode($this->ReadAttributeString('Subscriptions'),true)?:[];
         [, $ids]=$this->local();
         foreach(array_unique(array_merge($old,$ids)) as $id) if($id>0) $this->UnregisterMessage($id,VM_UPDATE);
@@ -108,14 +118,19 @@ class JVWLEDLightControl extends IPSModuleStrict
     private function snapshot(): array
     {
         [$s]=$this->local();$reason=JVWLGuard::reason($s);
-        return ['reason'=>$reason,'local'=>$s,'probe'=>json_decode($this->ReadAttributeString('ProbeData'),true),
-            'mode'=>'Nur Lesen','writeEnabled'=>false];
+        $probe=json_decode($this->ReadAttributeString('ProbeData'),true);
+        $fault=$this->ReadAttributeString('Fault');
+        $write=$this->ReadPropertyBoolean('EnableExperimentalWrite') && $reason==='' && $fault==='' &&
+            $this->fixedDevices() && $this->uniqueOwner() && JVWLLighting::usable($probe['devices']??[]);
+        return ['reason'=>$reason,'local'=>$s,'probe'=>$probe,'mode'=>$this->ReadPropertyBoolean('EnableExperimentalWrite')?'Schreibtest':'Nur Lesen',
+            'writeEnabled'=>$write,'linked'=>$this->ReadAttributeBoolean('Linked'),'token'=>$this->token($s),
+            'fault'=>$fault,'notice'=>$this->ReadAttributeString('Notice')];
     }
     private function publish(): void
     {
         $s=$this->snapshot();
-        if($s['reason']!==''&&$s['probe']!==null){$this->WriteAttributeString('ProbeData','');$s['probe']=null;}
-        $status=$s['reason']===''?'Diagnose möglich – Schreibzugriff gesperrt':$s['reason'].' – gesperrt';
+        $status=$s['reason']!==''?$s['reason'].' – gesperrt':
+            ($s['fault']!==''?'Schreibtest gesperrt – Diagnose prüfen':($s['writeEnabled']?'Schreibtest bereit':'Diagnose möglich – Schreibzugriff gesperrt'));
         if($this->GetValue('Status')!==$status) $this->SetValue('Status',$status);
         $json=json_encode($s,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
         if($json!==$this->ReadAttributeString('Last')){
@@ -124,40 +139,29 @@ class JVWLEDLightControl extends IPSModuleStrict
             $this->UpdateVisualizationValue($json);
         }
     }
-    /** The only network path in this build. Explicit GET; no redirects/proxy; never writes. */
     public function Probe(): void
     {
-        // Refresh assignments in case an instance was created or reconfigured later.
-        $this->ApplyChanges();
-        $this->WriteAttributeString('ProbeData','');
-        [$s]=$this->local();
-        if(JVWLGuard::reason($s)!==''||!function_exists('curl_init')){$this->publish();return;}
-        $out=[];$ips=[];$macs=[];
-        foreach(['Front','Rear'] as $side){
-            $ip=$this->ReadPropertyString($side.'IP');$mac=strtolower($this->ReadPropertyString($side.'MAC'));
-            if(!filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)||!preg_match('/^[0-9a-f]{12}$/D',$mac)
-                ||in_array($ip,$ips,true)||in_array($mac,$macs,true)){$this->publish();return;}
-            $ips[$side]=$ip;$macs[$side]=$mac;
-        }
-        foreach($ips as $side=>$ip){
-            [$now]=$this->local();if(JVWLGuard::reason($now)!==''){$this->publish();return;}
-            $ch=curl_init('http://'.$ip.'/json/si');
-            if($ch===false){$this->publish();return;}
-            curl_setopt_array($ch,[CURLOPT_HTTPGET=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,
-                CURLOPT_PROXY=>'',CURLOPT_CONNECTTIMEOUT_MS=>100,CURLOPT_TIMEOUT_MS=>250,CURLOPT_NOSIGNAL=>true]);
-            try{$raw=curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_HTTP_CODE);}
-            finally{curl_close($ch);}
-            $doc=is_string($raw)&&$code===200&&strlen($raw)<=65536?json_decode($raw,true):null;
-            $out[$side]=is_array($doc)?JVWLGuard::parse($doc,$macs[$side]):null;
-        }
-        [$now]=$this->local();
-        if(JVWLGuard::reason($now)==='') $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$out]));
-        $this->publish();
+        $lock='JVWLManual'.$this->InstanceID;
+        if(!IPS_SemaphoreEnter($lock,0)) return;
+        try{
+            [$s]=$this->local();
+            if(JVWLGuard::reason($s)!==''||!$this->fixedDevices()) return;
+            $token=$this->token($s);
+            $out=$this->readDevices();
+            [$now]=$this->local();
+            if(JVWLGuard::reason($now)===''&&$token===$this->token($now)){
+                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$out],JSON_THROW_ON_ERROR));
+                $this->WriteAttributeString('Notice',JVWLLighting::usable($out)?'Istzustände bestätigt':'Geräte oder Beleuchtungszustand nicht bestätigt');
+                $this->newRevision();
+            }
+        } catch(Throwable $e){$this->WriteAttributeString('Notice','Abfrage fehlgeschlagen: '.$e->getMessage());}
+        finally{IPS_SemaphoreLeave($lock);$this->publish();}
     }
     public function RequestAction(string $Ident,mixed $Value): void
     {
         if($Ident==='Probe'&&$Value===true){$this->Probe();return;}
-        throw new InvalidArgumentException('Diagnoseversion: Schreibzugriffe nicht implementiert');
+        if($Ident==='Lighting'&&is_string($Value)&&strlen($Value)<=1024){$this->Manual($Value);return;}
+        throw new InvalidArgumentException('Unbekannte Aktion');
     }
     public function GetVisualizationTile(): string
     {
