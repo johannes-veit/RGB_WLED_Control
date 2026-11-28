@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "v0.2.0 – experimentelle Lichtbedienung. Standardmäßig nur Lesen."
+      "caption": "v0.2.1 – experimentelle Lichtbedienung. Standardmäßig nur Lesen."
     },
     {
       "type": "CheckBox",

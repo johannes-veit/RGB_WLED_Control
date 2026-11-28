@@ -1,46 +1,116 @@
 <style>
-#jvwl{box-sizing:border-box;background:#e9e9e9;color:#080808;font:16px Arial,Helvetica,sans-serif;padding:6px;display:grid;gap:7px;width:100%;height:100%;align-content:start}#jvwl *{box-sizing:border-box}
-#jvwl .card{background:white;border-radius:6px;box-shadow:0 1px 5px #0002;padding:9px;min-width:0}#jvwl .row{display:flex;align-items:center;justify-content:space-between;gap:7px}
-#jvwl button{font:inherit;border:0;border-radius:6px;padding:8px 10px;background:#ededed;color:#111;min-height:40px;touch-action:manipulation;cursor:pointer;-webkit-appearance:none;appearance:none}#jvwl button.active{background:#00c8ad}#jvwl button:disabled{opacity:.42;cursor:default}
-#jvwl .sub{font-size:12px;color:#555;overflow-wrap:anywhere}#jvwl .locked{color:#a22}#jvwl .title{font-size:18px}#jvwl .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}#jvwl .dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0002;margin-right:5px}
-#jvwl .wheel{position:relative;width:min(44vw,26dvh,220px);aspect-ratio:1;margin:7px auto;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff0 72%),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);touch-action:none;cursor:crosshair}#jvwl .wheel[aria-disabled=true]{opacity:.4;cursor:default}#jvwl .marker{position:absolute;width:18px;height:18px;border:3px solid white;box-shadow:0 0 2px #111;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-#jvwl input[type=range]{width:100%;accent-color:#00bda4;margin:5px 0;min-height:26px}#jvwl .cct{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffb15e,#fff4db,#b7d5ff)}#jvwl [hidden]{display:none!important}
-#jvwl .copy{width:100%;font-size:13px;margin-top:3px}#jvwl .controls{display:grid;gap:4px}#jvwl .compact{margin:0}#jvwl .note{min-height:15px}
-@media (max-height:450px) and (orientation:landscape){#jvwl .controls{grid-template-columns:1fr 1fr;align-items:center}#jvwl .wheel{width:min(34vw,32dvh,180px)}}
+#jvwl{box-sizing:border-box;width:100%;height:var(--jvwl-h,calc(100dvh - 4px));min-height:0;max-height:100dvh;display:flex;flex-direction:column;gap:4px;padding:5px;background:#e9e9e9;color:#080808;font:15px Arial,Helvetica,sans-serif;overflow:hidden}
+#jvwl *,#jvwl *::before,#jvwl *::after{box-sizing:border-box}
+#jvwl .panel{background:#fff;border-radius:6px;box-shadow:0 1px 5px #0002;padding:6px;display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;min-height:0;overflow:hidden}
+#jvwl .row{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;flex:none}
+#jvwl button{font:inherit;color:#111;min-height:34px;border:0;border-radius:5px;background:#ededed;padding:5px 9px;white-space:nowrap;touch-action:manipulation;cursor:pointer;appearance:none;-webkit-appearance:none}
+#jvwl button.active{background:#00c8ad}#jvwl button:disabled{opacity:.48;cursor:default}
+#jvwl button:focus-visible,#jvwl input:focus-visible{outline:2px solid #1467aa;outline-offset:1px}
+#jvwl .icon{width:34px;min-width:34px;padding:4px;display:grid;place-items:center}#jvwl .icon svg{display:block;width:21px;height:21px;pointer-events:none}
+#jvwl .switch{display:inline-flex;align-items:center;gap:6px;padding:2px 3px;background:transparent;min-height:34px;font-size:13px}
+#jvwl .track{display:block;position:relative;width:38px;height:21px;border-radius:14px;background:#c9c9c9;flex:none}
+#jvwl .track::after{content:'';position:absolute;left:2px;top:2px;width:17px;height:17px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .12s}
+#jvwl .switch[aria-checked=true] .track{background:#00c8ad}#jvwl .switch[aria-checked=true] .track::after{transform:translateX(17px)}
+#jvwl .switch[aria-checked=true]{background:transparent}
+#jvwl .tools{display:flex;gap:4px;align-items:center}
+#jvwl .tabs{display:grid;grid-template-columns:1fr 1fr auto;gap:4px;min-width:0;flex:none}#jvwl .tabs button{min-width:0;font-size:13px;padding:5px 4px;overflow:hidden;text-overflow:ellipsis}
+#jvwl .dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #0002;margin-right:4px;vertical-align:baseline}
+#jvwl .modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none}#jvwl .modes button{min-height:31px;font-size:13px;padding:3px}
+#jvwl .body{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;gap:4px}
+#jvwl .stage{flex:1;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden;padding:7px;container-type:size}
+#jvwl .wheel{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle closest-side,#fff 0%,#fff0 100%),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);touch-action:none;cursor:crosshair;max-width:100%;max-height:100%}
+#jvwl .wheel[aria-disabled=true]{cursor:default}#jvwl .marker{position:absolute;width:18px;height:18px;border:3px solid white;box-shadow:0 0 2px 1px #3338;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#jvwl .lower{display:grid;gap:3px;flex:none;min-width:0}#jvwl .lower .row{font-size:13px}#jvwl input[type=range]{width:100%;min-width:0;accent-color:#00bda4;margin:0;height:29px;touch-action:pan-y}#jvwl .number{font-size:13px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+#jvwl .copy{width:100%;font-size:12px;min-height:32px;padding:4px 5px}
+#jvwl .whitebox{width:100%;max-width:460px;padding:4px;display:grid;gap:10px}
+#jvwl .cct{height:clamp(35px,12cqh,96px);border-radius:8px;background:linear-gradient(90deg,#ffb15e,#fff4db,#b7d5ff);border:1px solid #0001}
+#jvwl .sub{font-size:12px;color:#555}#jvwl .alert{font-size:12px;color:#a22;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+#jvwl [hidden]{display:none!important}
+#jvwl .locked-icon{color:#8b4b10}
+#jvwl.jvwl-wide .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,29%);gap:10px;align-items:stretch}
+#jvwl.jvwl-wide .lower{align-content:center;gap:8px}
+#jvwl.jvwl-wide .lower .row{flex-wrap:wrap}
+#jvwl.jvwl-wide .lower input{order:3;flex:1 0 100%}
+#jvwl.jvwl-wide .copy{white-space:normal;min-height:38px}
+@media(max-width:350px){#jvwl{padding:3px}#jvwl .panel{padding:4px;gap:4px}#jvwl .switch{font-size:12px}#jvwl .copy{font-size:11px}}
 </style>
 <div id="jvwl">
-<div class="card"><div class="row"><span class="title">Garagenbeleuchtung</span><button id="jvwl-main" disabled>AUS</button></div><div class="sub note" id="jvwl-status" role="status"></div><div class="sub note" id="jvwl-note"></div></div>
-<div class="card"><div class="row"><span>Synchronisiert</span><button id="jvwl-link" disabled>AUS</button></div><div class="row sub"><span><span class="dot" id="jvwl-Front-dot"></span>Vorne <span id="jvwl-Front-state">–</span></span><span><span class="dot" id="jvwl-Rear-dot"></span>Hinten <span id="jvwl-Rear-state">–</span></span></div></div>
-<div class="card"><div class="tabs" id="jvwl-tabs"><button id="jvwl-Front-tab" class="active">LED vorne</button><button id="jvwl-Rear-tab">LED hinten</button></div><div class="row"><span id="jvwl-zone">LED vorne</span><button id="jvwl-power" disabled>AUS</button></div>
-<div class="tabs"><button id="jvwl-rgb" class="active">RGB-Farbe</button><button id="jvwl-white">Weißlicht</button></div>
-<div class="controls"><div><div class="wheel" id="jvwl-wheel" aria-label="Farbkreis" aria-disabled="true"><div class="marker" id="jvwl-marker" style="left:50%;top:10%"></div></div><div id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" aria-label="Farbtemperatur" type="range" min="0" max="255" disabled><div class="row sub"><span>Warmweiß</span><span>Kaltweiß</span></div></div></div><div><div class="row"><span>Helligkeit</span><span id="jvwl-percent">–</span></div><input id="jvwl-bri" aria-label="Helligkeit" type="range" min="1" max="100" disabled><button id="jvwl-copy" class="copy" disabled>Lichtfarbe von LED hinten übernehmen</button></div></div></div>
-<div class="row"><button id="jvwl-probe" disabled>Istzustand prüfen</button><span class="sub">v0.2.0 · Schreibtest</span></div>
-</div>
-<script>(function(){'use strict';const el=id=>document.getElementById('jvwl-'+id);
+<div class="panel">
+  <div class="row">
+    <button id="jvwl-link" class="switch" type="button" role="switch" aria-checked="false" disabled><span class="track"></span><span>Synchronisiert</span></button>
+    <div class="tools">
+      <span id="jvwl-lock" class="locked-icon" title="Bedienung gesperrt" aria-label="Bedienung gesperrt" role="img"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span>
+      <button id="jvwl-probe" class="icon" aria-label="Istzustand prüfen" title="Istzustand prüfen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+      <button id="jvwl-main" class="icon" aria-label="Beide Stripes ein-/ausschalten" title="Beide Stripes ein-/ausschalten" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6 6a9 9 0 1 0 12 0"/></svg></button>
+    </div>
+  </div>
+  <div class="alert" id="jvwl-alert" role="status" hidden></div>
+  <div class="tabs" id="jvwl-tabs">
+    <button id="jvwl-Front-tab" class="active"><span class="dot" id="jvwl-Front-dot"></span>LED vorne</button>
+    <button id="jvwl-Rear-tab"><span class="dot" id="jvwl-Rear-dot"></span>LED hinten</button>
+    <button id="jvwl-power" class="icon" aria-label="Gewählte LED ein-/ausschalten" title="Gewählte LED ein-/ausschalten" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6 6a9 9 0 1 0 12 0"/></svg></button>
+  </div>
+  <div class="modes"><button id="jvwl-rgb" class="active">RGB-Farbe</button><button id="jvwl-white">Weißlicht</button></div>
+  <div class="body">
+    <div class="stage" id="jvwl-stage">
+      <div class="wheel" id="jvwl-wheel" aria-label="Farbkreis" aria-disabled="true"><div class="marker" id="jvwl-marker" hidden></div></div>
+      <div class="whitebox" id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" aria-label="Farbtemperatur" type="range" min="0" max="255" disabled><div class="row sub"><span>Warmweiß</span><span>Kaltweiß</span></div></div>
+    </div>
+    <div class="lower">
+      <div class="row"><label for="jvwl-bri">Helligkeit</label><input id="jvwl-bri" aria-label="Helligkeit" type="range" min="1" max="100" disabled><span class="number" id="jvwl-percent">–</span></div>
+      <button id="jvwl-copy" class="copy" disabled>Lichtfarbe von LED hinten übernehmen</button>
+    </div>
+  </div>
+</div></div>
+<script>(function(){'use strict';
+const el=id=>document.getElementById('jvwl-'+id),root=document.getElementById('jvwl');
 let state=null,tab='Front',view='rgb',drag=null,rangeToken={},pending=false;
 const side=()=>state&&state.linked?'Both':tab;
 const devices=()=>state&&state.probe&&state.probe.devices||{};
 const selected=()=>devices()[state&&state.linked?'Front':tab];
 const allowed=()=>!!(state&&state.writeEnabled&&!pending&&typeof requestAction==='function');
-function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}
+function fit(){
+    const rect=root.getBoundingClientRect();
+    let bottom=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:window.innerHeight;
+    // In a scrollable host tile respect its visible lower boundary.
+    for(let p=root.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
+        const c=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(c.overflowY)&&p.clientHeight>0)bottom=Math.min(bottom,p.getBoundingClientRect().bottom);
+    }
+    // Same-origin embedded SDK: account for host header/tile position if available.
+    try{if(window.frameElement){const f=window.frameElement.getBoundingClientRect(),v=window.parent.visualViewport;bottom=Math.min(bottom,(v?v.offsetTop+v.height:window.parent.innerHeight)-Math.max(0,f.top));}}catch(e){}
+    const h=Math.max(0,Math.floor(bottom-Math.max(0,rect.top)-(rect.top>1?8:0)));
+    if(h>=160)root.style.setProperty('--jvwl-h',h+'px');
+    root.classList.toggle('jvwl-wide',root.clientWidth>=550&&root.clientWidth>root.clientHeight*1.14);
+    sizeWheel();
+}
+function sizeWheel(){const stage=el('stage'),wheel=el('wheel');if(wheel.hidden)return;let n=Math.max(0,Math.floor(Math.min(stage.clientWidth-14,stage.clientHeight-14)));if(n>0){wheel.style.width=n+'px';wheel.style.height=n+'px';}}
+let raf=0;function scheduleFit(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;fit();});}
+window.addEventListener('resize',scheduleFit);if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleFit);
+if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(()=>sizeWheel());observer.observe(el('stage'));}
+function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;render();}}
 function hsv(rgb){let [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;}return [h/6,max?d/max:0];}
-function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}
+function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').hidden=false;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}
 function wheelColor(e){let r=el('wheel').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),s=Math.min(1,Math.hypot(x,y)),h=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
 let k=n=>(n+h*6)%6,f=n=>Math.round(255*(1-s*Math.max(0,Math.min(k(n),4-k(n),1))));return [f(5),f(3),f(1)];}
 function render(){if(!state)return;const d=selected(),all=devices(),on=!!((all.Front&&all.Front.on)||(all.Rear&&all.Rear.on)),ok=allowed();
-el('status').textContent=state.reason||state.fault||(state.writeEnabled?'Schreibtest bereit':'Nur Lesen – Schreibtest deaktiviert / Istzustand prüfen');el('status').classList.toggle('locked',!!(state.reason||state.fault));el('note').textContent=state.notice||'';
-el('main').textContent=on?'EIN':'AUS';el('main').classList.toggle('active',on);el('link').textContent=state.linked?'EIN':'AUS';el('link').classList.toggle('active',state.linked);
-for(const t of ['Front','Rear']){const a=all[t];el(t+'-state').textContent=a?(a.on?'EIN':'AUS'):'–';el(t+'-dot').style.background=a&&a.on?(a.col[3]?'#fff0cf':'rgb('+a.col.slice(0,3).join(',')+')'):'#aaa';el(t+'-tab').classList.toggle('active',tab===t);}
-el('tabs').hidden=state.linked;el('zone').textContent=state.linked?'Beide LED-Stripes':tab==='Front'?'LED vorne':'LED hinten';el('power').textContent=d&&d.on?'EIN':'AUS';el('power').classList.toggle('active',!!(d&&d.on));el('copy').hidden=state.linked;el('copy').textContent='Lichtfarbe von LED '+(tab==='Front'?'hinten':'vorne')+' übernehmen';
+const alert=state.reason||state.fault||'';
+el('alert').hidden=!alert;el('alert').textContent=alert;el('alert').title=alert;
+el('lock').hidden=ok||pending;el('lock').title=alert||(!d?'Istzustand prüfen':'Schreibtest in der Konfiguration deaktiviert');
+el('main').classList.toggle('active',on);el('main').setAttribute('aria-pressed',String(on));el('link').setAttribute('aria-checked',String(!!state.linked));
+for(const t of ['Front','Rear']){const a=all[t];el(t+'-dot').style.background=a&&a.on?(a.col[3]?'#fff0cf':'rgb('+a.col.slice(0,3).join(',')+')'):'#aaa';el(t+'-tab').title=a?(a.on?'EIN':'AUS'):'Nicht geprüft';el(t+'-tab').classList.toggle('active',tab===t);}
+el('tabs').hidden=!!state.linked;el('power').classList.toggle('active',!!(d&&d.on));el('power').setAttribute('aria-pressed',String(!!(d&&d.on)));el('copy').hidden=!!state.linked;el('copy').textContent='Lichtfarbe von LED '+(tab==='Front'?'hinten':'vorne')+' übernehmen';
 el('rgb').classList.toggle('active',view==='rgb');el('white').classList.toggle('active',view==='white');el('wheel').hidden=view!=='rgb';el('whitebox').hidden=view!=='white';
 if(d){if(!drag)mark(d.col.slice(0,3));if(!rangeToken.bri){el('bri').value=Math.max(1,Math.round(d.bri/255*100));el('percent').textContent=el('bri').value+' %';}if(!rangeToken.cct)el('cct').value=d.cct;}
+else{el('marker').hidden=true;el('percent').textContent='–';}
 for(const k of ['main','link','power','copy','bri','cct'])el(k).disabled=!ok;el('wheel').setAttribute('aria-disabled',String(!ok));el('probe').disabled=!!state.reason;
+el('probe').title=state.notice||'Istzustand prüfen';scheduleFit();
 }
 function receive(s){if(!s||typeof s!=='object')return;let changed=!state||s.token!==state.token;state=s;if(changed){pending=false;drag=null;rangeToken={};}if(changed&&selected())view=selected().col[3]>0?'white':'rgb';render();}
-el('main').onclick=()=>send('main',!Object.values(devices()).some(d=>d&&d.on),'Both');el('link').onclick=()=>send('link',!state.linked);el('power').onclick=()=>send('power',!selected().on);el('copy').onclick=()=>send('copy',null);
+el('main').onclick=()=>send('main',!Object.values(devices()).some(d=>d&&d.on),'Both');el('link').onclick=()=>send('link',!state.linked);el('power').onclick=()=>{if(selected())send('power',!selected().on);};el('copy').onclick=()=>send('copy',null);
 for(const t of ['Front','Rear'])el(t+'-tab').onclick=()=>{tab=t;drag=null;rangeToken={};view=selected()&&selected().col[3]>0?'white':'rgb';render();};
-el('rgb').onclick=()=>{view='rgb';render();};el('white').onclick=()=>{view='white';render();};
+el('rgb').onclick=()=>{view='rgb';drag=null;rangeToken={};render();};el('white').onclick=()=>{view='white';drag=null;rangeToken={};render();};
 let wheel=el('wheel');wheel.onpointerdown=e=>{if(!allowed())return;drag={token:state.token,side:side(),id:e.pointerId};wheel.setPointerCapture(e.pointerId);mark(wheelColor(e));};
 wheel.onpointermove=e=>{if(drag&&drag.id===e.pointerId)mark(wheelColor(e));};wheel.onpointercancel=()=>{drag=null;render();};wheel.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag;drag=null;send('rgb',wheelColor(e),a.side,a.token);};
 for(const k of ['bri','cct']){el(k).onpointerdown=()=>{if(allowed())rangeToken[k]={token:state.token,side:side()};};el(k).onkeydown=()=>{if(allowed()&&!rangeToken[k])rangeToken[k]={token:state.token,side:side()};};el(k).onpointercancel=()=>{delete rangeToken[k];render();};el(k).oninput=()=>{if(k==='bri')el('percent').textContent=el(k).value+' %';};el(k).onchange=()=>{let a=rangeToken[k];delete rangeToken[k];if(a)send(k==='bri'?'brightness':'white',k==='bri'?Math.max(1,Math.round(Number(el(k).value)*255/100)):Number(el(k).value),a.side,a.token);else render();};}
-el('probe').onclick=()=>{if(typeof requestAction==='function')requestAction('Probe',true);};window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=true;render();}};receive(__INITIAL__);})();</script>
+el('probe').onclick=()=>{if(typeof requestAction==='function')requestAction('Probe',true);};window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=true;render();}};receive(__INITIAL__);scheduleFit();
+})();</script>

@@ -1,6 +1,6 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.2.0 / Build 4 – kontrollierter Schreibtest
+## v0.2.1 / Build 5 – kontrollierter Schreibtest
 Eigenständige IP-Symcon-9.0-Bibliothek. Schreibtest standardmäßig AUS. Keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Keine produktive Freigabe.
 
 ### Inbetriebnahme
@@ -27,3 +27,6 @@ Referenz JVAmpel 1.2.23 Build 29. Der vorhandene Ampelstatus ist Text, kein stab
 
 ### Schreibtest v0.2.0
 Die tatsächliche Diagnose bestätigte beide Controller bereits isoliert. Keine UDP-Schreibbefehle. Logischer Sync-Modus ohne Netzverkehr; nächste gemeinsame Bedienaktion setzt beide Zonen. RGB/CCT, Helligkeit, Hauptschalter, individuelle Schalter und einmalige Farbübernahme implementiert. Erst mit ausdrücklich gesetztem Test-Schalter und aktuellem Istzustand möglich. GET /json/si parallel, danach maximal ein POST je Ziel an /json/si mit v:true, unter vorhandener nicht priorisierter Ampel-Semaphore. Eine unbestätigte Antwort sperrt weitere Schreibzugriffe persistent. Quittierung nur bei deaktiviertem Schreibtest und erneuter Diagnose. Keine automatischen Schreibbefehle bei Neustart, Torfahrt oder Wiederherstellung. Bei geänderten Istwerten wird die erste Aktion verworfen und die Anzeige aktualisiert. Während Ampelphasen zeigt die Kachel nur letzte manuelle Messwerte, keine Live-Ampelfarben. Achtung: Bereits abgesendete HTTP-Pakete und physisch noch nicht gemeldeter Torstart bleiben Restrisiken. Keine produktive Nutzung vor Hardwaretest; keine Garantie einer verzögerungsfreien Ampel. Die reale Symcon-Kachel und Schreibantworten müssen vor Ort verifiziert werden.
+
+### Visualisierung v0.2.1
+Kompakte Kachel ohne doppelte Überschrift oder dauerhafte Statuszeilen. Schiebeschalter für logische Synchronisierung, kompakte EIN/AUS- und Diagnose-Symbole, maximal verfügbarer Farbkreis ohne feste 220-px-Obergrenze. Höhe aus sichtbarem Viewport/Hostbereich, Querformat mit seitlichen Reglern. Ampelsperre und Fehler weiterhin sichtbar; keine Änderung an PHP, Schreibfreigabe oder WLED-Konfiguration. Layout in echter Symcon-App erneut prüfen.
