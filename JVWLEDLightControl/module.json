@@ -1,0 +1,14 @@
+{
+  "id": "{25C467B7-0A4F-4EBC-BC8B-4A903F50AE49}",
+  "name": "JVWLEDLightControl",
+  "type": 3,
+  "vendor": "JV",
+  "aliases": [
+    "JV WLED Garagenbeleuchtung"
+  ],
+  "url": "https://github.com/johannes-veit/RGB_WLED_Control",
+  "parentRequirements": [],
+  "childRequirements": [],
+  "implemented": [],
+  "prefix": "JVWL"
+}

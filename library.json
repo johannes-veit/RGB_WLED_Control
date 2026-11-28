@@ -1,0 +1,12 @@
+{
+  "id": "{DCD272BC-B8D3-4DF9-AC7B-B3D9AF44B8CF}",
+  "author": "Johannes Veit",
+  "name": "JV WLED Light Control",
+  "url": "https://github.com/johannes-veit/RGB_WLED_Control",
+  "compatibility": {
+    "version": "9.0"
+  },
+  "version": "0.1.0",
+  "build": 1,
+  "date": 1795889280
+}

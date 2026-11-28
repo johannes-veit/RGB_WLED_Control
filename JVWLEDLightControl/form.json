@@ -1,0 +1,55 @@
+{
+  "elements": [
+    {
+      "type": "Label",
+      "caption": "v0.1.0 – Diagnoseversion. Keine WLED-Schreibbefehle möglich."
+    },
+    {
+      "type": "SelectInstance",
+      "name": "GateInstance",
+      "caption": "JV Garagentor (0 = automatisch)",
+      "validModuleIDs": [
+        "{8193BC5B-9A6A-48A3-A70C-B69A73472328}"
+      ]
+    },
+    {
+      "type": "SelectInstance",
+      "name": "AmpelInstance",
+      "caption": "JV Ampel (0 = automatisch)",
+      "validModuleIDs": [
+        "{AF82C291-662E-46F8-99AE-3CD478B1EB5D}"
+      ]
+    },
+    {
+      "type": "ValidationTextBox",
+      "name": "FrontIP",
+      "caption": "WLED vorne – IPv4"
+    },
+    {
+      "type": "ValidationTextBox",
+      "name": "RearIP",
+      "caption": "WLED hinten – IPv4"
+    },
+    {
+      "type": "ValidationTextBox",
+      "name": "FrontMAC",
+      "caption": "MAC vorne (12 Hex-Zeichen)"
+    },
+    {
+      "type": "ValidationTextBox",
+      "name": "RearMAC",
+      "caption": "MAC hinten (12 Hex-Zeichen)"
+    },
+    {
+      "type": "Label",
+      "caption": "UDP-Konfiguration bleibt unverändert. Diagnose nur bei bestätigter Ruhe. Kein automatischer Netzwerkverkehr."
+    }
+  ],
+  "actions": [
+    {
+      "type": "Button",
+      "caption": "WLED-Istzustände lesen",
+      "onClick": "JVWL_Probe($id);"
+    }
+  ]
+}
