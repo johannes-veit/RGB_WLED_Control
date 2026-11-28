@@ -39,7 +39,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         try {
             $gate=$this->instance('GateInstance',self::GATE);$amp=$this->instance('AmpelInstance',self::AMPEL);
             if(!$gate||!$amp) return [$s,$ids];
-            $lib=IPS_GetLibrary(self::LIB); $s['version']=(string)($lib['Version']??'');
+            $lib=IPS_GetLibrary(self::LIB); $s['version']=(($lib['Build']??null)===29)?(string)($lib['Version']??''):'';
             $sig=IPS_GetObjectIDByIdent('Signal',$gate);
             $pos=IPS_GetObjectIDByIdent('Position',$gate);
             $warn=IPS_GetObjectIDByIdent('Hinweis',$gate);
@@ -79,12 +79,13 @@ class JVWLEDLightControl extends IPSModuleStrict
         foreach(array_unique(array_merge($old,$ids)) as $id) if($id>0) $this->UnregisterMessage($id,VM_UPDATE);
         foreach(array_unique($ids) as $id) if($id>0&&IPS_VariableExists($id)) $this->RegisterMessage($id,VM_UPDATE);
         $this->WriteAttributeString('Subscriptions',json_encode(array_values(array_unique($ids))));
-        $this->RegisterMessage(0,IPS_KERNELMESSAGE);
+        $this->RegisterMessage(0,IPS_KERNELSTARTED);
         $this->publish();
     }
     public function MessageSink(int $TimeStamp,int $SenderID,int $Message,array $Data): void
     {
-        if($Message===VM_UPDATE||$Message===IPS_KERNELMESSAGE) $this->publish();
+        if($Message===IPS_KERNELSTARTED){$this->ApplyChanges();return;}
+        if($Message===VM_UPDATE) $this->publish();
     }
     private function snapshot(): array
     {

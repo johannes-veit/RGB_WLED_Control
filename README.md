@@ -1,6 +1,6 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.1.0 / Build 1 – ausschließlich lesende Diagnose
+## v0.1.1 / Build 2 – ausschließlich lesende Diagnose
 Eigenständige IP-Symcon-9.0-Bibliothek. Kein WLED-Schreibpfad, keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Die Kachel dient aktuell zur Inbetriebnahme, nicht zur Lichtsteuerung.
 
 ### Inbetriebnahme
