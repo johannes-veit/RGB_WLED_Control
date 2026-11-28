@@ -4,11 +4,11 @@
 #jvwl .zones{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jvwl button{font:inherit;border:0;border-radius:6px;padding:12px;background:#00c8ad;color:#111;touch-action:manipulation;cursor:pointer}#jvwl button:disabled{opacity:.45;cursor:default}
 #jvwl .swatch{height:28px;border-radius:4px;background:#ddd;margin:8px 0}#jvwl .sub{font-size:13px;color:#555}#jvwl .locked{color:#a22}#jvwl .title{font-size:19px}
 </style>
-<div id="jvwl"><div class="card"><div class="row"><span class="title">Garagenbeleuchtung</span><span class="sub">v0.1.1</span></div><p class="locked">Testbetrieb – nur Lesen</p><div id="jvwl-reason" role="status"></div></div>
+<div id="jvwl"><div class="card"><div class="row"><span class="title">Garagenbeleuchtung</span><span class="sub">v0.1.2</span></div><p class="locked">Testbetrieb – nur Lesen</p><div id="jvwl-reason" role="status"></div><div class="sub" id="jvwl-tor"></div></div>
 <div class="zones"><div class="card"><div>LED vorne</div><div class="swatch" id="jvwl-Front-color"></div><div id="jvwl-Front-text" class="sub">Nicht geprüft</div></div><div class="card"><div>LED hinten</div><div class="swatch" id="jvwl-Rear-color"></div><div id="jvwl-Rear-text" class="sub">Nicht geprüft</div></div></div>
 <div class="card"><div class="row"><button id="jvwl-probe" disabled>Istzustand prüfen</button><span class="sub" id="jvwl-time"></span></div><p class="sub">Keine Lichtbefehle. Ampel bleibt autark.</p></div></div>
 <script>(function(){'use strict';const el=id=>document.getElementById('jvwl-'+id);
-function render(s){if(!s||typeof s!=='object')return;el('reason').textContent=s.reason||'Lokale Ruhebedingungen erfüllt';el('probe').disabled=!!s.reason;
+function render(s){if(!s||typeof s!=='object')return;el('reason').textContent=s.reason||'Lokale Ruhebedingungen erfüllt';el('probe').disabled=!!s.reason;const l=s.local||{};el('tor').textContent='Tor: '+(l.position||'nicht bestätigt')+' · Signal: '+(l.signal??'–');
 for(const side of ['Front','Rear']){const d=s.probe&&s.probe.devices&&s.probe.devices[side];el(side+'-text').textContent=d?(d.on?'EIN':'AUS')+' · '+Math.round(d.bri/255*100)+' % · CCT '+d.cct+' · UDP '+d.udp.sgrp+'/'+d.udp.rgrp:'Nicht bestätigt';el(side+'-color').style.background=d&&d.on?'rgb('+d.col.slice(0,3).join(',')+')':'#ddd';}
 el('time').textContent=s.probe?'Messung '+new Date(s.probe.at*1000).toLocaleTimeString():'';
 }

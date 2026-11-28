@@ -36,23 +36,41 @@ class JVWLEDLightControl extends IPSModuleStrict
         $s=['configuration'=>false,'version'=>'','enabled'=>false,'online'=>false,'signal'=>null,
             'moving'=>null,'relayIdle'=>null,'endValid'=>false,'warning'=>null,'ampelStatus'=>null];
         $ids=[];
+        $s['gateInstance']=0; $s['ampelInstance']=0; $s['build']=null; $s['position']=null; $s['inputs']=[]; $s['mapping']=[]; $s['error']='';
         try {
-            $gate=$this->instance('GateInstance',self::GATE);$amp=$this->instance('AmpelInstance',self::AMPEL);
-            if(!$gate||!$amp) return [$s,$ids];
-            $lib=IPS_GetLibrary(self::LIB); $s['version']=(($lib['Build']??null)===29)?(string)($lib['Version']??''):'';
+            $amp=$this->instance('AmpelInstance',self::AMPEL);
+            $gate=$this->instance('GateInstance',self::GATE);
+            // Use the explicitly assigned amp signal to disambiguate multiple gate instances.
+            if(!$gate&&$amp&&$this->ReadPropertyInteger('GateInstance')===0){
+                $source=(int)IPS_GetProperty($amp,'SignalVariable');
+                if($source>0&&IPS_VariableExists($source)){
+                    $parent=IPS_GetParent($source);
+                    if(in_array($parent,IPS_GetInstanceListByModuleID(self::GATE),true)
+                        &&IPS_GetObjectIDByIdent('Signal',$parent)===$source) $gate=$parent;
+                }
+            }
+            $s['gateInstance']=$gate;$s['ampelInstance']=$amp;
+            if(!$gate||!$amp){$s['error']='Tor- oder Ampelinstanz nicht eindeutig';return [$s,$ids];}
+            $lib=IPS_GetLibrary(self::LIB); $s['build']=$lib['Build']??null;$s['version']=(string)($lib['Version']??'');
             $sig=IPS_GetObjectIDByIdent('Signal',$gate);
             $pos=IPS_GetObjectIDByIdent('Position',$gate);
             $warn=IPS_GetObjectIDByIdent('Hinweis',$gate);
             $status=IPS_GetObjectIDByIdent('AmpelStatus',$amp);
             $ids=[$sig,$pos,$warn,$status];
+            $s['mapping']=['Signal'=>$sig,'Position'=>$pos,'Hinweis'=>$warn,'AmpelStatus'=>$status];
             $p=[];
             foreach(['OnlineVariable','MotionOnlineVariable','MotionOpenVariable','MotionCloseVariable',
                 'EndOpenVariable','EndCloseVariable','RelayOpenVariable','RelayCloseVariable','RelayStopVariable'] as $k){
                 $p[$k]=(int)IPS_GetProperty($gate,$k);
-                if(!$this->boolID($p[$k])) return [$s,$ids];
+                $s['mapping'][$k]=$p[$k];
+                if(!$this->boolID($p[$k])){$s['inputs'][$k]=null;continue;}
                 $ids[]=$p[$k];
+                $s['inputs'][$k]=GetValueBoolean($p[$k]);
             }
-            if(count(array_unique($p))!==count($p)) return [$s,$ids];
+            $s['signal']=GetValueInteger($sig);$s['warning']=GetValueString($warn);$s['ampelStatus']=GetValueString($status);$s['position']=GetValueString($pos);
+            if(in_array(null,$s['inputs'],true)||count(array_unique($p))!==count($p)){
+                $s['error']='Ungültige oder doppelte Eingangs-/Relaiszuordnung';return [$s,$ids];
+            }
             $configured=(int)IPS_GetProperty($amp,'SignalVariable');
             $s['configuration']=($configured===$sig||($configured===0&&count(IPS_GetInstanceListByModuleID(self::GATE))===1))
                 &&(int)IPS_GetProperty($amp,'GateOnlineVariable')===$p['OnlineVariable']
@@ -64,8 +82,8 @@ class JVWLEDLightControl extends IPSModuleStrict
             $s['relayIdle']=!GetValueBoolean($p['RelayOpenVariable'])&&!GetValueBoolean($p['RelayCloseVariable'])&&GetValueBoolean($p['RelayStopVariable']);
             $s['signal']=GetValueInteger($sig);$s['warning']=GetValueString($warn);$s['ampelStatus']=GetValueString($status);
             $a=GetValueBoolean($p['EndOpenVariable']);$b=GetValueBoolean($p['EndCloseVariable']);$position=GetValueString($pos);
-            $s['endValid']=($a&&!$b&&$position==='AUF')||($b&&!$a&&$position==='ZU');
-        } catch(Throwable $e){$s['configuration']=false;}
+            $s['endValid']=JVWLGuard::endValid($a,$b,$position);
+        } catch(Throwable $e){$s['configuration']=false;$s['error']=$e->getMessage();}
         return [$s,$ids];
     }
     public function ApplyChanges(): void
@@ -109,6 +127,8 @@ class JVWLEDLightControl extends IPSModuleStrict
     /** The only network path in this build. Explicit GET; no redirects/proxy; never writes. */
     public function Probe(): void
     {
+        // Refresh assignments in case an instance was created or reconfigured later.
+        $this->ApplyChanges();
         $this->WriteAttributeString('ProbeData','');
         [$s]=$this->local();
         if(JVWLGuard::reason($s)!==''||!function_exists('curl_init')){$this->publish();return;}

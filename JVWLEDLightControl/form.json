@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "v0.1.1 – Diagnoseversion. Keine WLED-Schreibbefehle möglich."
+      "caption": "v0.1.2 – Einrichtung bei geschlossenem Tor möglich. Ausschließlich lesend."
     },
     {
       "type": "SelectInstance",
@@ -42,13 +42,13 @@
     },
     {
       "type": "Label",
-      "caption": "UDP-Konfiguration bleibt unverändert. Diagnose nur bei bestätigter Ruhe. Kein automatischer Netzwerkverkehr."
+      "caption": "Tor muss nicht gefahren werden. Lokale Zustände werden automatisch gelesen. WLED einmalig über die Schaltfläche prüfen."
     }
   ],
   "actions": [
     {
       "type": "Button",
-      "caption": "WLED-Istzustände lesen",
+      "caption": "Einrichtung prüfen / WLED-Istzustände lesen",
       "onClick": "JVWL_Probe($id);"
     }
   ]

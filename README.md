@@ -1,13 +1,13 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.1.1 / Build 2 – ausschließlich lesende Diagnose
+## v0.1.2 / Build 3 – ausschließlich lesende Diagnose
 Eigenständige IP-Symcon-9.0-Bibliothek. Kein WLED-Schreibpfad, keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Die Kachel dient aktuell zur Inbetriebnahme, nicht zur Lichtsteuerung.
 
 ### Inbetriebnahme
 1. Modulverwaltung: Repository https://github.com/johannes-veit/RGB_WLED_Control hinzufügen.
 2. Instanz „JV WLED Garagenbeleuchtung“ anlegen. Tor- und Ampelinstanz bei eindeutiger Zuordnung automatisch, sonst manuell auswählen.
-3. Konfiguration übernehmen. Nur bei ruhendem Tor und beendetem Ampelsignal „WLED-Istzustände lesen“ ausführen. Diagnose aus Symcon kopieren. Keine Änderung der UDP-Einstellungen erforderlich.
-4. Torfahrt wie üblich auslösen; Diagnose muss gesperrt werden. Nach Ablauf der Ampelphase erneut prüfen.
+3. Tor geschlossen lassen. Konfiguration übernehmen. Lokale Werte und IDs werden automatisch gelesen. Bei Signal 0 und bestätigter Endlage ZU „Einrichtung prüfen / WLED-Istzustände lesen“ ausführen. Diagnose aus Symcon kopieren. Keine Änderung der UDP-Einstellungen erforderlich.
+4. Eine Torfahrt ist für die Ersteinrichtung nicht notwendig. Spätere Fahrtests erfolgen separat. Erwartet: Endlage ZU true, AUF false, beide Fahrtrichtungen false, AUF-/ZU-Relais false, STOP-Relais true, beide Onlinewerte true. Die tatsächlich vorhandenen IDs werden aus der Instanzkonfiguration gelesen.
 5. Die Diagnose ist eine Momentaufnahme, keine garantierte Schreibfreigabe. Nicht für Produktivbeleuchtung freigegeben.
 
 ### Zielarchitektur

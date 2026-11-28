@@ -4,10 +4,14 @@ declare(strict_types=1);
 final class JVWLGuard
 {
     public const FREE = ['Ampel inaktiv – Beleuchtung manuell frei','Ampel beendet – Beleuchtung manuell frei'];
+    public static function endValid(bool $open,bool $closed,string $position): bool
+    {
+        return ($open&&!$closed&&$position==='AUF')||($closed&&!$open&&$position==='ZU');
+    }
     public static function reason(array $s): string
     {
         if (($s['configuration'] ?? false)!==true) return 'Konfiguration oder Zuordnung ungültig';
-        if (($s['version'] ?? '')!=='1.2.23') return 'Ampelversion nicht bestätigt';
+        if (($s['version'] ?? '')!=='1.2.23'||($s['build']??null)!==29) return 'Ampelversion nicht bestätigt';
         if (($s['enabled'] ?? false)!==true) return 'Ampel/Watchdog nicht aktiv';
         if (($s['online'] ?? false)!==true) return 'Torrückmeldung offline';
         if (($s['signal'] ?? null)!==0) return 'Ampel aktiv oder Signal ungültig';
