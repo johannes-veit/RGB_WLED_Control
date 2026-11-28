@@ -18,7 +18,7 @@ const state={reason:'',fault:'',notice:'Istzustände bestätigt',writeEnabled:tr
       const r=id=>document.getElementById(id).getBoundingClientRect();
       let host=document.getElementById('host'),root=r('jvwl'),stage=r('jvwl-stage'),wheel=r('jvwl-wheel'),copy=r('jvwl-copy');
       return {scroll:host.scrollHeight-host.clientHeight,root:root.height,wheel:wheel.width,wheelHeight:wheel.height,
-       available:stage.width-18,copyBottom:copy.bottom,hostBottom:host.getBoundingClientRect().bottom};
+       available:stage.width-parseFloat(getComputedStyle(document.getElementById('jvwl-stage')).paddingLeft)-parseFloat(getComputedStyle(document.getElementById('jvwl-stage')).paddingRight),copyBottom:copy.bottom,hostBottom:host.getBoundingClientRect().bottom};
     });
     assert(m.scroll<=1,JSON.stringify({name,w,h,m}));
     assert(Math.abs(m.wheel-m.wheelHeight)<=1,JSON.stringify(m));

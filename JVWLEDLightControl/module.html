@@ -33,6 +33,28 @@
 #jvwl.jvwl-wide .lower input{order:3;flex:1 0 100%}
 #jvwl.jvwl-wide .copy{white-space:normal;min-height:38px}
 @media(max-width:350px){#jvwl{padding:3px}#jvwl .panel{padding:4px;gap:4px}#jvwl .switch{font-size:12px}#jvwl .copy{font-size:11px}}
+/* Portrait: larger touch targets with less horizontal dead space.
+   Retain intrinsic height; never size from the SDK iframe's own height. */
+@media(max-width:600px) and (orientation:portrait){
+#jvwl{padding:2px;font-size:16px}
+#jvwl .panel{padding:4px;gap:7px}
+#jvwl button{min-height:40px}
+#jvwl .icon{width:40px;min-width:40px}
+#jvwl .icon svg{width:23px;height:23px}
+#jvwl .switch{font-size:14px;min-height:40px}
+#jvwl .tabs button{font-size:14px}
+#jvwl .modes button{min-height:36px;font-size:14px}
+#jvwl .stage{padding:4px}
+#jvwl .lower{gap:6px}
+#jvwl .lower .row{font-size:14px}
+#jvwl input[type=range]{height:34px}
+#jvwl .copy{font-size:13px;min-height:38px;white-space:normal}
+}
+@media(max-width:350px) and (orientation:portrait){
+#jvwl .switch,#jvwl .tabs button,#jvwl .modes button{font-size:13px}
+#jvwl .icon{width:36px;min-width:36px}
+#jvwl .copy{font-size:12px}
+}
 </style>
 <div id="jvwl">
 <div class="panel">
@@ -96,10 +118,16 @@ function fit(){
     root.classList.toggle('jvwl-wide',wide);
     // Keep an intrinsically visible wheel in short SDK hosts. The host can
     // resize its outer tile; shrinking the wheel to zero is never useful.
-    const overhead=wide?138:174;
+    const stage=el('stage'),wheel=el('wheel');
+    const style=getComputedStyle(stage);
+    const horizontal=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+    const vertical=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
+    // Intrinsic layout measurement includes the actual tabs, copy and status rows.
+    const overhead=wide
+        ? Math.max(100,root.offsetHeight-root.querySelector('.body').offsetHeight+vertical)
+        : wheel.hidden ? 205 : Math.max(100,root.offsetHeight-wheel.offsetHeight);
     const available=Math.max(132,Math.floor(usable-overhead));
-    const stage=el('stage');
-    const width=Math.max(0,stage.clientWidth-18);
+    const width=Math.max(0,stage.clientWidth-horizontal);
     if(width>0){
         const diameter=Math.min(width,available);
         root.style.setProperty('--jvwl-wheel',Math.floor(diameter)+'px');

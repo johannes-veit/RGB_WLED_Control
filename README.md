@@ -1,6 +1,6 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.2.2 / Build 6 – kontrollierter Schreibtest
+## v0.2.3 / Build 7 – kontrollierter Schreibtest
 Eigenständige IP-Symcon-9.0-Bibliothek. Schreibtest standardmäßig AUS. Keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Keine produktive Freigabe.
 
 ### Inbetriebnahme
@@ -33,3 +33,6 @@ Kompakte Kachel ohne doppelte Überschrift oder dauerhafte Statuszeilen. Schiebe
 
 ### Visualisierung v0.2.2
 Korrigiert den Android-Screenshot: intrinsische Kachelhöhe statt zirkulärer Begrenzung auf die eigene SDK-Framehöhe, Farbkreis nach verfügbarer Breite und äußerer Viewport-Höhe. Kein Abschneiden durch overflow:hidden oder container-type:size. Bei fest gespeicherter, zu kleiner äußerer Symcon-Kachel muss deren Rasterhöhe einmalig in der Visualisierung angepasst werden. PHP und Ampelvorrang unverändert.
+
+### Visualisierung v0.2.3
+Smartphone: größere Touchflächen, kleinere seitliche Innenabstände, maximaler Farbkreisdurchmesser und gemessene intrinsische Höhe. Browser-CI auf Ubuntu 24.04 festgelegt, da der bisherige Ubuntu-26.04-Runner von Playwright 1.58.2 nicht unterstützt wird. Keine PHP- oder Ampeländerung.
