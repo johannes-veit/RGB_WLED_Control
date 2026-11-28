@@ -18,3 +18,9 @@ Referenz JVAmpel 1.2.23 Build 29. Der vorhandene Ampelstatus ist Text, kein stab
 
 ### Tests
 `php tests/guard.php` prüft die reine Diagnosepolitik; `php -l JVWLEDLightControl/module.php` prüft die PHP-Syntax. Die reale Symcon-SDK-Integration und WLED-Antworten müssen vor Ort bestätigt werden. Keine Hardwaretests durchgeführt.
+
+### Einmalige Farbübernahme im individuellen Betrieb (Anforderung v1.0)
+- Reiter LED vorne: „Lichtfarbe von LED hinten übernehmen“; Reiter LED hinten: „Lichtfarbe von LED vorne übernehmen“.
+- Kopiert einmalig den aktuellen bestätigten manuellen Farbzustand (RGB bzw. Weißlicht einschließlich CCT) der anderen Zone. Keine Änderung von Helligkeit, EIN/AUS, logischem Sync-Modus oder UDP-Konfiguration; bei ausgeschalteter Zielzone bleibt sie aus.
+- Quelle und Ziel anhand frischer, gültiger Istzustände bestimmen; keine Ampelfarben oder zwischengespeicherten Ampelzustände übernehmen. Bei identischer Farbe keinen Schreibbefehl senden. Höchstens ein manueller Schreibbefehl an die Zielzone, nur über die zentrale Vorrangprüfung; während Ampelphase/Wiederherstellung oder unklarer Freigabe gesperrt. Kein Replay, kein automatisches Nachsynchronisieren.
+- Abnahmetests: beide Kopierrichtungen, RGB und CCT, Ziel AUS, unterschiedliche Helligkeit, identische Farben, Torstart zwischen Lesen und Schreiben, fehlende Gerätebestätigung. Noch nicht in der ausschließlich lesenden Diagnoseversion implementiert.
