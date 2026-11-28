@@ -2,7 +2,7 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "v0.2.3 – experimentelle Lichtbedienung. Standardmäßig nur Lesen."
+      "caption": "v0.2.4 – experimentelle Lichtbedienung. Standardmäßig nur Lesen."
     },
     {
       "type": "CheckBox",
@@ -47,7 +47,7 @@
     },
     {
       "type": "Label",
-      "caption": "Tor muss nicht gefahren werden. Lokale Zustände werden automatisch gelesen. WLED einmalig über die Schaltfläche prüfen."
+      "caption": "Tor muss nicht gefahren werden. Die Visukachel liest WLED beim Öffnen automatisch; die Schaltfläche hier dient nur der Installationsdiagnose."
     }
   ],
   "actions": [

@@ -1,6 +1,6 @@
 # JVWLEDLightControl – RGB_WLED_Control
 
-## v0.2.3 / Build 7 – kontrollierter Schreibtest
+## v0.2.4 / Build 8 – kontrollierter Schreibtest
 Eigenständige IP-Symcon-9.0-Bibliothek. Schreibtest standardmäßig AUS. Keine Timer, kein Polling, keine dauerhafte Netzwerkverbindung, keine Änderungen an JVGaragentor oder JVAmpel. Zwei String-Variablen: Status und Diagnose. Keine produktive Freigabe.
 
 ### Inbetriebnahme
@@ -36,3 +36,6 @@ Korrigiert den Android-Screenshot: intrinsische Kachelhöhe statt zirkulärer Be
 
 ### Visualisierung v0.2.3
 Smartphone: größere Touchflächen, kleinere seitliche Innenabstände, maximaler Farbkreisdurchmesser und gemessene intrinsische Höhe. Browser-CI auf Ubuntu 24.04 festgelegt, da der bisherige Ubuntu-26.04-Runner von Playwright 1.58.2 nicht unterstützt wird. Keine PHP- oder Ampeländerung.
+
+### Visualisierung v0.2.4
+Beim Öffnen der Kachel und beim erneuten Sichtbarwerden nach App-Wechsel werden beide Geräte einmal parallel gelesen. Ist die Ampel aktiv, erfolgt die Abfrage erst nach bestätigter Freigabe, solange die Kachel sichtbar ist. Kein zyklisches WLED-Polling. Der Aktualisierungsbutton entfällt in der Kachel, bleibt als Installationsdiagnose im Instanzformular. Bedienung bleibt bis zur frischen Abfrage gesperrt. Fehlgeschlagene Abfragen deaktivieren die Schreibfreigabe. Kein WLED-Schreibbefehl aus der automatischen Abfrage. Die reale Symcon-SDK-Anbindung ist vor Ort zu bestätigen.

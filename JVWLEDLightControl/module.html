@@ -62,7 +62,6 @@
     <button id="jvwl-link" class="switch" type="button" role="switch" aria-checked="false" disabled><span class="track"></span><span>Synchronisiert</span></button>
     <div class="tools">
       <span id="jvwl-lock" class="locked-icon" title="Bedienung gesperrt" aria-label="Bedienung gesperrt" role="img"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span>
-      <button id="jvwl-probe" class="icon" aria-label="Istzustand prüfen" title="Istzustand prüfen" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
       <button id="jvwl-main" class="icon" aria-label="Beide Stripes ein-/ausschalten" title="Beide Stripes ein-/ausschalten" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6 6a9 9 0 1 0 12 0"/></svg></button>
     </div>
   </div>
@@ -87,10 +86,11 @@
 <script>(function(){'use strict';
 const el=id=>document.getElementById('jvwl-'+id),root=document.getElementById('jvwl');
 let state=null,tab='Front',view='rgb',drag=null,rangeToken={},pending=false;
+let wantProbe=true,waitingProbe=false,probeBaseline=null,sdkRetries=0,sdkTimer=0;
 const side=()=>state&&state.linked?'Both':tab;
 const devices=()=>state&&state.probe&&state.probe.devices||{};
 const selected=()=>devices()[state&&state.linked?'Front':tab];
-const allowed=()=>!!(state&&state.writeEnabled&&!pending&&typeof requestAction==='function');
+const allowed=()=>!!(state&&state.writeEnabled&&!pending&&!wantProbe&&!waitingProbe&&typeof requestAction==='function');
 // The SDK may embed this content in a short, fixed-height iframe. Its own
 // innerHeight is not a reliable measure of the phone's available height.
 // Size from width, with a top-level screen-height cap only. No ancestor
@@ -140,30 +140,56 @@ if(typeof ResizeObserver==='function'){
     const observer=new ResizeObserver(()=>{const w=root.clientWidth;if(w!==lastWidth){lastWidth=w;scheduleFit();}});
     observer.observe(root);
 }
+// One read on entry/return to visible, or once after a blocked amp phase.
+ // No network timer. A bounded local retry only waits for the SDK function.
+function autoProbe(){
+    if(!wantProbe||waitingProbe||!state||state.reason||document.visibilityState==='hidden')return;
+    if(typeof requestAction!=='function'){
+        if(!sdkTimer&&sdkRetries<8){sdkRetries++;sdkTimer=setTimeout(()=>{sdkTimer=0;autoProbe();},100);}
+        return;
+    }
+    wantProbe=false;waitingProbe=true;probeBaseline=state.probe&&state.probe.seq||null;
+    render();
+    try{requestAction('Probe',true);}catch(e){waitingProbe=false;wantProbe=true;render();}
+}
+function requestFresh(){wantProbe=true;waitingProbe=false;drag=null;rangeToken={};sdkRetries=0;render();autoProbe();}
+document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden'){wantProbe=true;waitingProbe=false;drag=null;rangeToken={};render();}
+    else requestFresh();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)requestFresh();});
 function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;render();}}
 function hsv(rgb){let [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;}return [h/6,max?d/max:0];}
 function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').hidden=false;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}
 function wheelColor(e){let r=el('wheel').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),s=Math.min(1,Math.hypot(x,y)),h=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
 let k=n=>(n+h*6)%6,f=n=>Math.round(255*(1-s*Math.max(0,Math.min(k(n),4-k(n),1))));return [f(5),f(3),f(1)];}
 function render(){if(!state)return;const d=selected(),all=devices(),on=!!((all.Front&&all.Front.on)||(all.Rear&&all.Rear.on)),ok=allowed();
-const alert=state.reason||state.fault||'';
+const alert=state.reason||state.fault||(!waitingProbe&&!wantProbe&&(!all.Front||!all.Rear)?'Istzustand nicht bestätigt – Kachel erneut öffnen':'');
 el('alert').hidden=!alert;el('alert').textContent=alert;el('alert').title=alert;
-el('lock').hidden=ok||pending;el('lock').title=alert||(!d?'Istzustand prüfen':'Schreibtest in der Konfiguration deaktiviert');
+el('lock').hidden=ok||pending;el('lock').title=alert||(waitingProbe||wantProbe?'Istzustand wird gelesen':(!d?'Istzustand nicht bestätigt':'Schreibtest in der Konfiguration deaktiviert'));
 el('main').classList.toggle('active',on);el('main').setAttribute('aria-pressed',String(on));el('link').setAttribute('aria-checked',String(!!state.linked));
 for(const t of ['Front','Rear']){const a=all[t];el(t+'-dot').style.background=a&&a.on?(a.col[3]?'#fff0cf':'rgb('+a.col.slice(0,3).join(',')+')'):'#aaa';el(t+'-tab').title=a?(a.on?'EIN':'AUS'):'Nicht geprüft';el(t+'-tab').classList.toggle('active',tab===t);}
 el('tabs').hidden=!!state.linked;el('power').classList.toggle('active',!!(d&&d.on));el('power').setAttribute('aria-pressed',String(!!(d&&d.on)));el('copy').hidden=!!state.linked;el('copy').textContent='Lichtfarbe von LED '+(tab==='Front'?'hinten':'vorne')+' übernehmen';
 el('rgb').classList.toggle('active',view==='rgb');el('white').classList.toggle('active',view==='white');el('wheel').hidden=view!=='rgb';el('whitebox').hidden=view!=='white';
 if(d){if(!drag)mark(d.col.slice(0,3));if(!rangeToken.bri){el('bri').value=Math.max(1,Math.round(d.bri/255*100));el('percent').textContent=el('bri').value+' %';}if(!rangeToken.cct)el('cct').value=d.cct;}
 else{el('marker').hidden=true;el('percent').textContent='–';}
-for(const k of ['main','link','power','copy','bri','cct'])el(k).disabled=!ok;el('wheel').setAttribute('aria-disabled',String(!ok));el('probe').disabled=!!state.reason;
-el('probe').title=state.notice||'Istzustand prüfen';scheduleFit();
+for(const k of ['main','link','power','copy','bri','cct'])el(k).disabled=!ok;el('wheel').setAttribute('aria-disabled',String(!ok));scheduleFit();
 }
-function receive(s){if(!s||typeof s!=='object')return;let changed=!state||s.token!==state.token;state=s;if(changed){pending=false;drag=null;rangeToken={};}if(changed&&selected())view=selected().col[3]>0?'white':'rgb';render();}
+function receive(s){
+    if(!s||typeof s!=='object')return;
+    const changed=!state||s.token!==state.token;
+    state=s;
+    if(s.reason){wantProbe=true;waitingProbe=false;}
+    else if(waitingProbe&&s.probe&&s.probe.seq&&s.probe.seq!==probeBaseline)waitingProbe=false;
+    if(changed){pending=false;drag=null;rangeToken={};}
+    if(changed&&selected())view=selected().col[3]>0?'white':'rgb';
+    render();autoProbe();
+}
 el('main').onclick=()=>send('main',!Object.values(devices()).some(d=>d&&d.on),'Both');el('link').onclick=()=>send('link',!state.linked);el('power').onclick=()=>{if(selected())send('power',!selected().on);};el('copy').onclick=()=>send('copy',null);
 for(const t of ['Front','Rear'])el(t+'-tab').onclick=()=>{tab=t;drag=null;rangeToken={};view=selected()&&selected().col[3]>0?'white':'rgb';render();};
 el('rgb').onclick=()=>{view='rgb';drag=null;rangeToken={};render();};el('white').onclick=()=>{view='white';drag=null;rangeToken={};render();};
 let wheel=el('wheel');wheel.onpointerdown=e=>{if(!allowed())return;drag={token:state.token,side:side(),id:e.pointerId};wheel.setPointerCapture(e.pointerId);mark(wheelColor(e));};
 wheel.onpointermove=e=>{if(drag&&drag.id===e.pointerId)mark(wheelColor(e));};wheel.onpointercancel=()=>{drag=null;render();};wheel.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag;drag=null;send('rgb',wheelColor(e),a.side,a.token);};
 for(const k of ['bri','cct']){el(k).onpointerdown=()=>{if(allowed())rangeToken[k]={token:state.token,side:side()};};el(k).onkeydown=()=>{if(allowed()&&!rangeToken[k])rangeToken[k]={token:state.token,side:side()};};el(k).onpointercancel=()=>{delete rangeToken[k];render();};el(k).oninput=()=>{if(k==='bri')el('percent').textContent=el(k).value+' %';};el(k).onchange=()=>{let a=rangeToken[k];delete rangeToken[k];if(a)send(k==='bri'?'brightness':'white',k==='bri'?Math.max(1,Math.round(Number(el(k).value)*255/100)):Number(el(k).value),a.side,a.token);else render();};}
-el('probe').onclick=()=>{if(typeof requestAction==='function')requestAction('Probe',true);};window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=true;render();}};receive(__INITIAL__);scheduleFit();
+window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=true;render();}};receive(__INITIAL__);scheduleFit();
 })();</script>

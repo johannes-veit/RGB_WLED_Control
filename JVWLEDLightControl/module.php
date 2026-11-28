@@ -150,11 +150,19 @@ class JVWLEDLightControl extends IPSModuleStrict
             $out=$this->readDevices();
             [$now]=$this->local();
             if(JVWLGuard::reason($now)===''&&$token===$this->token($now)){
-                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$out],JSON_THROW_ON_ERROR));
+                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$out],JSON_THROW_ON_ERROR));
                 $this->WriteAttributeString('Notice',JVWLLighting::usable($out)?'Istzustände bestätigt':'Geräte oder Beleuchtungszustand nicht bestätigt');
                 $this->newRevision();
+            }else{
+                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>[]],JSON_THROW_ON_ERROR));
+                $this->newRevision();
             }
-        } catch(Throwable $e){$this->WriteAttributeString('Notice','Abfrage fehlgeschlagen: '.$e->getMessage());}
+        } catch(Throwable $e){
+            // A failed opening read must not leave the old values write-enabled.
+            $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>[]],JSON_THROW_ON_ERROR));
+            $this->WriteAttributeString('Notice','Abfrage fehlgeschlagen: '.$e->getMessage());
+            $this->newRevision();
+        }
         finally{IPS_SemaphoreLeave($lock);$this->publish();}
     }
     public function RequestAction(string $Ident,mixed $Value): void
