@@ -23,7 +23,9 @@
 #jvwl .lower{display:grid;gap:3px;flex:none;min-width:0}#jvwl .lower .row{font-size:13px}#jvwl input[type=range]{width:100%;min-width:0;accent-color:#00bda4;margin:0;height:29px;touch-action:pan-y}#jvwl .number{font-size:13px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
 #jvwl .copy{width:100%;font-size:12px;min-height:32px;padding:4px 5px}
 #jvwl .whitebox{width:100%;max-width:460px;padding:4px;display:grid;gap:10px}
-#jvwl .cct{height:64px;border-radius:8px;background:linear-gradient(90deg,#b7d5ff,#fff4db,#ffb15e);border:1px solid #0001}
+#jvwl .cct{height:64px;border-radius:8px;background:linear-gradient(to right,#b7d5ff,#fff4db,#ffb15e);border:1px solid #0001}
+#jvwl .whitebox,#jvwl .whitebox .sub,#jvwl #jvwl-cct{direction:ltr!important;writing-mode:horizontal-tb!important}
+#jvwl .whitebox .sub{display:flex;flex-direction:row;justify-content:space-between}
 #jvwl .sub{font-size:12px;color:#555}#jvwl .alert{font-size:12px;color:#a22;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 #jvwl [hidden]{display:none!important}
 #jvwl .locked-icon{color:#8b4b10}
@@ -75,7 +77,7 @@
   <div class="body">
     <div class="stage" id="jvwl-stage">
       <div class="wheel" id="jvwl-wheel" aria-label="Farbkreis" aria-disabled="true"><div class="marker" id="jvwl-marker" hidden></div></div>
-      <div class="whitebox" id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" aria-label="Farbtemperatur" type="range" min="0" max="255" disabled><div class="row sub"><span>Kaltweiß</span><span>Warmweiß</span></div></div>
+      <div class="whitebox" id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" dir="ltr" aria-label="Farbtemperatur: links Kaltweiß, rechts Warmweiß" type="range" min="0" max="255" disabled><div class="row sub"><span>Kaltweiß</span><span>Warmweiß</span></div></div>
     </div>
     <div class="lower">
       <div class="row"><label for="jvwl-bri">Helligkeit</label><input id="jvwl-bri" aria-label="Helligkeit" type="range" min="1" max="100" disabled><span class="number" id="jvwl-percent">–</span></div>
@@ -86,7 +88,7 @@
 <script>(function(){'use strict';
 const el=id=>document.getElementById('jvwl-'+id),root=document.getElementById('jvwl');
 let state=null,tab='Front',view='rgb',drag=null,rangeToken={},pending=false;
-let wantProbe=true,waitingProbe=false,probeBaseline=null,sdkRetries=0,sdkTimer=0;
+let wantProbe=true,waitingProbe=false,probeBaseline=null,sdkRetries=0,sdkTimer=0,pendingTimer=0,probeTimer=0,probeRetries=0;
 const side=()=>state&&state.linked?'Both':tab;
 const devices=()=>state&&state.probe&&state.probe.devices||{};
 const selected=()=>devices()[state&&state.linked?'Front':tab];
@@ -150,15 +152,17 @@ function autoProbe(){
     }
     wantProbe=false;waitingProbe=true;probeBaseline=state.probe&&state.probe.seq||null;
     render();
-    try{requestAction('Probe',true);}catch(e){waitingProbe=false;wantProbe=true;render();}
+    clearTimeout(probeTimer);
+    probeTimer=setTimeout(()=>{if(!waitingProbe)return;waitingProbe=false;if(probeRetries<2){probeRetries++;wantProbe=true;autoProbe();}else{wantProbe=false;render();}},3000);
+    try{requestAction('Probe',true);}catch(e){waitingProbe=false;wantProbe=false;clearTimeout(probeTimer);render();}
 }
-function requestFresh(){wantProbe=true;waitingProbe=false;drag=null;rangeToken={};sdkRetries=0;render();autoProbe();}
+function requestFresh(){clearTimeout(probeTimer);wantProbe=true;waitingProbe=false;drag=null;rangeToken={};sdkRetries=0;probeRetries=0;render();autoProbe();}
 document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='hidden'){wantProbe=true;waitingProbe=false;drag=null;rangeToken={};render();}
     else requestFresh();
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)requestFresh();});
-function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;render();}}
+function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(!pending)return;pending=false;requestFresh();},6000);try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;clearTimeout(pendingTimer);requestFresh();}}
 function hsv(rgb){let [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;}return [h/6,max?d/max:0];}
 function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').hidden=false;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}
 function wheelColor(e){let r=el('wheel').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),s=Math.min(1,Math.hypot(x,y)),h=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
@@ -180,8 +184,8 @@ function receive(s){
     const changed=!state||s.token!==state.token;
     state=s;
     if(s.reason){wantProbe=true;waitingProbe=false;}
-    else if(waitingProbe&&s.probe&&s.probe.seq&&s.probe.seq!==probeBaseline)waitingProbe=false;
-    if(changed){pending=false;drag=null;rangeToken={};}
+    else if(waitingProbe&&s.probe&&s.probe.seq&&s.probe.seq!==probeBaseline){waitingProbe=false;clearTimeout(probeTimer);}
+    if(changed){pending=false;clearTimeout(pendingTimer);drag=null;rangeToken={};if(!s.reason&&!s.fault&&!s.probe){wantProbe=true;probeRetries=0;}}
     if(changed&&selected())view=selected().col[3]>0?'white':'rgb';
     render();autoProbe();
 }
@@ -191,5 +195,5 @@ el('rgb').onclick=()=>{view='rgb';drag=null;rangeToken={};render();};el('white')
 let wheel=el('wheel');wheel.onpointerdown=e=>{if(!allowed())return;drag={token:state.token,side:side(),id:e.pointerId};wheel.setPointerCapture(e.pointerId);mark(wheelColor(e));};
 wheel.onpointermove=e=>{if(drag&&drag.id===e.pointerId)mark(wheelColor(e));};wheel.onpointercancel=()=>{drag=null;render();};wheel.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag;drag=null;send('rgb',wheelColor(e),a.side,a.token);};
 for(const k of ['bri','cct']){el(k).onpointerdown=()=>{if(allowed())rangeToken[k]={token:state.token,side:side()};};el(k).onkeydown=()=>{if(allowed()&&!rangeToken[k])rangeToken[k]={token:state.token,side:side()};};el(k).onpointercancel=()=>{delete rangeToken[k];render();};el(k).oninput=()=>{if(k==='bri')el('percent').textContent=el(k).value+' %';};el(k).onchange=()=>{let a=rangeToken[k];delete rangeToken[k];if(a)send(k==='bri'?'brightness':'white',k==='bri'?Math.max(1,Math.round(Number(el(k).value)*255/100)):Number(el(k).value),a.side,a.token);else render();};}
-window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=true;render();}};receive(__INITIAL__);scheduleFit();
+window.handleMessage=msg=>{try{receive(typeof msg==='string'?JSON.parse(msg):msg);}catch(e){pending=false;clearTimeout(pendingTimer);requestFresh();}};receive(__INITIAL__);scheduleFit();
 })();</script>
