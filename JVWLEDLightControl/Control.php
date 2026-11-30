@@ -90,10 +90,10 @@ trait JVWLControl
             }
             $fresh=$this->readDevices();
             if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
-            if(!JVWLLighting::usable($fresh))throw new RuntimeException('WLED-Zustand ungültig oder offline');
+            if(!JVWLLighting::usable($fresh)){$this->WriteAttributeString('ProbeData','');throw new RuntimeException('WLED-Zustand ungültig oder offline');}
             // Stale displayed state must not turn a deliberate ON into an OFF or copy old data.
-            if($fresh!==$previous){
-                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$fresh],JSON_THROW_ON_ERROR));
+            if($fresh!==$previous && !in_array($cmd['op']??null,['rgb','white','brightness'],true)){
+                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$fresh],JSON_THROW_ON_ERROR));
                 throw new RuntimeException('Istzustand geändert – bitte Bedienung erneut auslösen');
             }
             $p=JVWLLighting::plan($fresh,$cmd,$this->ReadAttributeBoolean('Linked'),$memory);
@@ -122,8 +122,9 @@ trait JVWLControl
                 if(!$confirmed)throw new RuntimeException('WLED-Zielzustand nicht bestätigt – Istzustand neu lesen');
                 $p['after']=$actual;
             }
+            $this->WriteAttributeBoolean('Linked',$p['linked']);
             $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
-            $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
+            $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('Notice','Lichtzustand bestätigt');
         }catch(Throwable $e){
             $this->WriteAttributeString('Notice',$e->getMessage());
