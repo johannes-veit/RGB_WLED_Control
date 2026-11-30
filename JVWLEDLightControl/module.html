@@ -23,7 +23,7 @@
 #jvwl .lower{display:grid;gap:3px;flex:none;min-width:0}#jvwl .lower .row{font-size:13px}#jvwl input[type=range]{width:100%;min-width:0;accent-color:#00bda4;margin:0;height:29px;touch-action:pan-y}#jvwl .number{font-size:13px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
 #jvwl .copy{width:100%;font-size:12px;min-height:32px;padding:4px 5px}
 #jvwl .whitebox{width:100%;max-width:460px;padding:4px;display:grid;gap:10px}
-#jvwl .cct{height:64px;border-radius:8px;background:linear-gradient(90deg,#ffb15e,#fff4db,#b7d5ff);border:1px solid #0001}
+#jvwl .cct{height:64px;border-radius:8px;background:linear-gradient(90deg,#b7d5ff,#fff4db,#ffb15e);border:1px solid #0001}
 #jvwl .sub{font-size:12px;color:#555}#jvwl .alert{font-size:12px;color:#a22;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 #jvwl [hidden]{display:none!important}
 #jvwl .locked-icon{color:#8b4b10}
@@ -75,7 +75,7 @@
   <div class="body">
     <div class="stage" id="jvwl-stage">
       <div class="wheel" id="jvwl-wheel" aria-label="Farbkreis" aria-disabled="true"><div class="marker" id="jvwl-marker" hidden></div></div>
-      <div class="whitebox" id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" aria-label="Farbtemperatur" type="range" min="0" max="255" disabled><div class="row sub"><span>Warmweiß</span><span>Kaltweiß</span></div></div>
+      <div class="whitebox" id="jvwl-whitebox" hidden><div class="cct"></div><input id="jvwl-cct" aria-label="Farbtemperatur" type="range" min="0" max="255" disabled><div class="row sub"><span>Kaltweiß</span><span>Warmweiß</span></div></div>
     </div>
     <div class="lower">
       <div class="row"><label for="jvwl-bri">Helligkeit</label><input id="jvwl-bri" aria-label="Helligkeit" type="range" min="1" max="100" disabled><span class="number" id="jvwl-percent">–</span></div>
