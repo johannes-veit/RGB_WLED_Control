@@ -122,7 +122,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         $fault=$this->ReadAttributeString('Fault');
         $write=$this->ReadPropertyBoolean('EnableExperimentalWrite') && $reason==='' && $fault==='' &&
             $this->fixedDevices() && $this->uniqueOwner() && JVWLLighting::usable($probe['devices']??[]);
-        return ['reason'=>$reason,'local'=>$s,'probe'=>$probe,'mode'=>$this->ReadPropertyBoolean('EnableExperimentalWrite')?'Schreibtest':'Nur Lesen',
+        return ['rgbVersion'=>'0.2.8','rgbBuild'=>12,'reason'=>$reason,'local'=>$s,'probe'=>$probe,'mode'=>$this->ReadPropertyBoolean('EnableExperimentalWrite')?'Schreibtest':'Nur Lesen',
             'writeEnabled'=>$write,'linked'=>$this->ReadAttributeBoolean('Linked'),'token'=>$this->token($s),
             'fault'=>$fault,'notice'=>$this->ReadAttributeString('Notice')];
     }
