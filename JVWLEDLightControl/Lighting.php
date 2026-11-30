@@ -13,6 +13,21 @@ final class JVWLLighting
         }
         return true;
     }
+    /** Compare commanded properties, not incidental firmware-normalized state. */
+    public static function matches(array $actual,array $expected,array $bodies): bool
+    {
+        if(!self::usable($actual))return false;
+        foreach($bodies as $side=>$body){
+            $a=$actual[$side];$e=$expected[$side];
+            if($a['on']!==$e['on']||$a['bri']!==$e['bri'])return false;
+            if(isset($body['seg'])){
+                if($a['col']!==$e['col'])return false;
+                // CCT only affects white light; firmware may round its 8-bit value.
+                if($e['col'][3]>0&&abs($a['cct']-$e['cct'])>1)return false;
+            }
+        }
+        return true;
+    }
     public static function plan(array $d,array $cmd,bool $linked,array $memory): array
     {
         if(!self::usable($d))throw new InvalidArgumentException('WLED nicht im bestätigten statischen Einzelbetrieb');
