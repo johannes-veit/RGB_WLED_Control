@@ -25,7 +25,7 @@ trait JVWLControl
         $this->WriteAttributeString('Revision',bin2hex(random_bytes(12)));
     }
     /** Parallel requests; no redirects, no retry, no write except the pure planner's bodies. */
-    private function exchange(array $sides,array $bodies=[]): array
+    private function exchange(array $sides,array $bodies=[],?array &$httpConfirmed=null): array
     {
         $out=[];$handles=[];$mh=curl_multi_init();
         try{
@@ -35,7 +35,7 @@ trait JVWLControl
                 if($ch===false)throw new RuntimeException('curl init');
                 $handles[$side]=$ch;
                 $opts=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROXY=>'',
-                    CURLOPT_CONNECTTIMEOUT_MS=>100,CURLOPT_TIMEOUT_MS=>250,CURLOPT_NOSIGNAL=>true];
+                    CURLOPT_CONNECTTIMEOUT_MS=>isset($bodies[$side])?100:250,CURLOPT_TIMEOUT_MS=>isset($bodies[$side])?250:650,CURLOPT_NOSIGNAL=>true];
                 if(isset($bodies[$side]))$opts+=[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($bodies[$side],JSON_THROW_ON_ERROR),CURLOPT_HTTPHEADER=>['Content-Type: application/json']];
                 else $opts[CURLOPT_HTTPGET]=true;
                 if(!curl_setopt_array($ch,$opts)||curl_multi_add_handle($mh,$ch)!==CURLM_OK)throw new RuntimeException('curl setup');
@@ -47,6 +47,7 @@ trait JVWLControl
             }while($running);
             foreach($handles as $side=>$ch){
                 $raw=curl_multi_getcontent($ch);
+                if($httpConfirmed!==null)$httpConfirmed[$side]=curl_errno($ch)===0&&curl_getinfo($ch,CURLINFO_HTTP_CODE)===200;
                 $doc=is_string($raw)&&strlen($raw)<=65536&&curl_errno($ch)===0&&curl_getinfo($ch,CURLINFO_HTTP_CODE)===200?json_decode($raw,true):null;
                 $out[$side]=is_array($doc)?JVWLGuard::parse($doc,strtolower($this->ReadPropertyString($side.'MAC'))):null;
             }
@@ -71,7 +72,7 @@ trait JVWLControl
     {
         $own='JVWLManual'.$this->InstanceID;
         if(!IPS_SemaphoreEnter($own,0))return;
-        $issued=false;$ampLock=null;$ampHeld=false;
+        $issued=false;$httpConfirmed=[];$ampLock=null;$ampHeld=false;
         try{
             $cmd=json_decode($json,true,16,JSON_THROW_ON_ERROR);
             if(!is_array($cmd)||!is_string($cmd['token']??null))throw new InvalidArgumentException('Ungültiger Befehl');
@@ -102,27 +103,37 @@ trait JVWLControl
                 if(!$ampHeld||!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
                 // No reads or retries under the shared lock. An HTTP timeout is not proof of cancellation.
                 $issued=true;
-                $this->exchange(array_keys($p['bodies']),$p['bodies']);
+                $this->exchange(array_keys($p['bodies']),$p['bodies'],$httpConfirmed);
                 IPS_SemaphoreLeave($ampLock);$ampHeld=false;
                 if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Übertragung geändert');
                 // POST replies can be acknowledgments or incomplete state documents.
                 // Confirm actual device state by bounded GETs, never replay a POST.
                 $confirmed=false;
-                foreach([0,60,120] as $delay){
+                foreach([0,80,180,350] as $delay){
                     if($delay>0) IPS_Sleep($delay);
                     if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang während Rückleseprüfung');
                     $actual=$this->readDevices();
                     if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Rückleseprüfung geändert');
-                    if($actual===$p['after']){$confirmed=true;break;}
+                    if(JVWLLighting::usable($actual)){
+                        $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$actual],JSON_THROW_ON_ERROR));
+                        if(JVWLLighting::matches($actual,$p['after'],$p['bodies'])){$confirmed=true;break;}
+                    }
                 }
-                if(!$confirmed)throw new RuntimeException('WLED-Istzustand nach Schreibvorgang nicht eindeutig bestätigt');
+                if(!$confirmed)throw new RuntimeException('WLED-Zielzustand nicht bestätigt – Istzustand neu lesen');
+                $p['after']=$actual;
             }
             $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('Notice','Lichtzustand bestätigt');
         }catch(Throwable $e){
             $this->WriteAttributeString('Notice',$e->getMessage());
-            if($issued)$this->WriteAttributeString('Fault','Schreibzustand unklar – Testbetrieb gesperrt. Keine automatische Wiederholung.');
+            if($issued){
+                // A completed HTTP exchange is not an outstanding write. Recover by GET only.
+                // Unknown transport outcome remains latched: a delayed POST could defeat the amp.
+                $this->WriteAttributeString('ProbeData','');
+                if(count($httpConfirmed)!==count($p['bodies']??[])||in_array(false,$httpConfirmed,true))
+                    $this->WriteAttributeString('Fault','Schreibtransport unklar – Testbetrieb gesperrt. Keine automatische Wiederholung.');
+            }
         }finally{
             if($ampHeld)IPS_SemaphoreLeave($ampLock);
             $this->newRevision();IPS_SemaphoreLeave($own);$this->publish();
