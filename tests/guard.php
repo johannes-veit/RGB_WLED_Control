@@ -40,3 +40,13 @@ foreach([['op'=>'copy','side'=>'Both'],['op'=>'rgb','side'=>'Front','value'=>[25
 }
 $bad=$d;$bad['Rear']['udp']['send']=true;check(!JVWLLighting::usable($bad));
 echo "Lighting planner, copy, link, power memory and input validation OK\n";
+
+$p=JVWLLighting::plan($d,['op'=>'rgb','side'=>'Both','value'=>[112,233,255]],true,[true,false]);
+$actual=$p['after'];$actual['Front']['cct']=242;
+check(JVWLLighting::matches($actual,$p['after'],$p['bodies']));
+$actual['Rear']['col']=[1,2,3,0];check(!JVWLLighting::matches($actual,$p['after'],$p['bodies']));
+$p=JVWLLighting::plan($d,['op'=>'white','side'=>'Both','value'=>128],true,[true,false]);
+$actual=$p['after'];$actual['Rear']['cct']=129;check(JVWLLighting::matches($actual,$p['after'],$p['bodies']));
+$actual['Rear']['cct']=132;check(!JVWLLighting::matches($actual,$p['after'],$p['bodies']));
+$actual=$p['after'];$actual['Front']['udp']['send']=true;check(!JVWLLighting::matches($actual,$p['after'],$p['bodies']));
+echo "Readback confirmation checks OK\n";
