@@ -87,12 +87,15 @@
 </div></div>
 <script>(function(){'use strict';
 const el=id=>document.getElementById('jvwl-'+id),root=document.getElementById('jvwl');
-let state=null,tab='Front',view='rgb',drag=null,rangeToken={},pending=false;
+let state=null,tab='Front',view='rgb',drag=null,rangeToken={},pending=false,queue=[],inflight=null,ackToken=null;
 let wantProbe=true,waitingProbe=false,probeBaseline=null,sdkRetries=0,sdkTimer=0,pendingTimer=0,probeTimer=0,probeRetries=0;
 const side=()=>state&&state.linked?'Both':tab;
 const devices=()=>state&&state.probe&&state.probe.devices||{};
 const selected=()=>devices()[state&&state.linked?'Front':tab];
-const allowed=()=>!!(state&&state.writeEnabled&&!pending&&!wantProbe&&!waitingProbe&&typeof requestAction==='function');
+const allowed=()=>!!(state&&state.writeEnabled&&!wantProbe&&!waitingProbe&&typeof requestAction==='function');
+const continuous=op=>['rgb','white','brightness'].includes(op);
+function clearQueue(){queue=[];inflight=null;pending=false;clearTimeout(pendingTimer);}
+function desiredPower(zone){let a=devices();let on=zone==='Both'?!!(a.Front?.on||a.Rear?.on):!!a[zone]?.on;for(const c of [inflight,...queue])if(c&&(c.op==='main'||c.op==='power')&&(c.side==='Both'||c.side===zone))on=c.value;return on;}
 // The SDK may embed this content in a short, fixed-height iframe. Its own
 // innerHeight is not a reliable measure of the phone's available height.
 // Size from width, with a top-level screen-height cap only. No ancestor
@@ -128,7 +131,7 @@ function fit(){
     const overhead=wide
         ? Math.max(100,root.offsetHeight-root.querySelector('.body').offsetHeight+vertical)
         : wheel.hidden ? 205 : Math.max(100,root.offsetHeight-wheel.offsetHeight);
-    const available=Math.max(132,Math.floor(usable-overhead));
+    const available=Math.max(100,Math.floor(usable-overhead-12));
     const width=Math.max(0,stage.clientWidth-horizontal);
     if(width>0){
         const diameter=Math.min(width,available);
@@ -145,7 +148,7 @@ if(typeof ResizeObserver==='function'){
 // One read on entry/return to visible, or once after a blocked amp phase.
  // No network timer. A bounded local retry only waits for the SDK function.
 function autoProbe(){
-    if(!wantProbe||waitingProbe||!state||state.reason||document.visibilityState==='hidden')return;
+    if(!wantProbe||waitingProbe||pending||!state||state.reason||document.visibilityState==='hidden')return;
     if(typeof requestAction!=='function'){
         if(!sdkTimer&&sdkRetries<8){sdkRetries++;sdkTimer=setTimeout(()=>{sdkTimer=0;autoProbe();},100);}
         return;
@@ -156,13 +159,36 @@ function autoProbe(){
     probeTimer=setTimeout(()=>{if(!waitingProbe)return;waitingProbe=false;if(probeRetries<2){probeRetries++;wantProbe=true;autoProbe();}else{wantProbe=false;render();}},3000);
     try{requestAction('Probe',true);}catch(e){waitingProbe=false;wantProbe=false;clearTimeout(probeTimer);render();}
 }
-function requestFresh(){clearTimeout(probeTimer);wantProbe=true;waitingProbe=false;drag=null;rangeToken={};sdkRetries=0;probeRetries=0;render();autoProbe();}
+function requestFresh(){clearQueue();clearTimeout(probeTimer);wantProbe=true;waitingProbe=false;drag=null;rangeToken={};sdkRetries=0;probeRetries=0;render();autoProbe();}
 document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='hidden'){wantProbe=true;waitingProbe=false;drag=null;rangeToken={};render();}
+    if(document.visibilityState==='hidden'){clearQueue();wantProbe=true;waitingProbe=false;drag=null;rangeToken={};render();}
     else requestFresh();
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)requestFresh();});
-function send(op,value,zone=side(),token=state&&state.token){if(!allowed()||token!==state.token)return;pending=true;render();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(!pending)return;pending=false;requestFresh();},6000);try{requestAction('Lighting',JSON.stringify({op,value,side:zone,token}));}catch(e){pending=false;clearTimeout(pendingTimer);requestFresh();}}
+function send(op,value,zone=side(),token=state&&state.token){
+    if(!allowed())return;
+    if(token!==state.token&&!continuous(op))return;
+    const c={op,value,side:zone};
+    if(op==='link'||op==='copy'){if(pending||queue.length)return;}
+    if(continuous(op)){
+        // Coalesce only within the contiguous suffix of absolute light commands.
+        for(let i=queue.length-1;i>=0;i--){
+            const old=queue[i];if(!continuous(old.op))break;
+            if(old.side===zone&&(old.op===op||(['rgb','white'].includes(old.op)&&['rgb','white'].includes(op)))){queue.splice(i,1);break;}
+        }
+    }else if(op==='main'||op==='power'){
+        const last=queue[queue.length-1];if(last&&last.op===op&&last.side===zone)queue.pop();
+    }
+    if(queue.length>=8){requestFresh();return;}
+    queue.push(c);pump();render();
+}
+function pump(){
+    if(pending||!queue.length||!allowed()||document.visibilityState==='hidden')return;
+    const c=queue.shift();inflight=c;pending=true;ackToken=state.token;
+    clearTimeout(pendingTimer);
+    pendingTimer=setTimeout(()=>{if(pending)requestFresh();},6000);
+    try{requestAction('Lighting',JSON.stringify({...c,token:ackToken}));}catch(e){requestFresh();}
+}
 function hsv(rgb){let [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;}return [h/6,max?d/max:0];}
 function mark(rgb){let [h,s]=hsv(rgb),a=h*2*Math.PI;el('marker').hidden=false;el('marker').style.left=(50+50*s*Math.sin(a))+'%';el('marker').style.top=(50-50*s*Math.cos(a))+'%';}
 function wheelColor(e){let r=el('wheel').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),s=Math.min(1,Math.hypot(x,y)),h=(Math.atan2(x,-y)/(2*Math.PI)+1)%1;
@@ -171,25 +197,29 @@ function render(){if(!state)return;const d=selected(),all=devices(),on=!!((all.F
 const alert=state.reason||state.fault||(!waitingProbe&&!wantProbe&&(!all.Front||!all.Rear)?'Istzustand nicht bestätigt – Kachel erneut öffnen':'');
 el('alert').hidden=!alert;el('alert').textContent=alert;el('alert').title=alert;
 el('lock').hidden=ok||pending;el('lock').title=alert||(waitingProbe||wantProbe?'Istzustand wird gelesen':(!d?'Istzustand nicht bestätigt':'Schreibtest in der Konfiguration deaktiviert'));
-el('main').classList.toggle('active',on);el('main').setAttribute('aria-pressed',String(on));el('link').setAttribute('aria-checked',String(!!state.linked));
+el('main').classList.toggle('active',desiredPower('Both'));el('main').setAttribute('aria-pressed',String(on));el('link').setAttribute('aria-checked',String(!!state.linked));
 for(const t of ['Front','Rear']){const a=all[t];el(t+'-dot').style.background=a&&a.on?(a.col[3]?'#fff0cf':'rgb('+a.col.slice(0,3).join(',')+')'):'#aaa';el(t+'-tab').title=a?(a.on?'EIN':'AUS'):'Nicht geprüft';el(t+'-tab').classList.toggle('active',tab===t);}
-el('tabs').hidden=!!state.linked;el('power').classList.toggle('active',!!(d&&d.on));el('power').setAttribute('aria-pressed',String(!!(d&&d.on)));el('copy').hidden=!!state.linked;el('copy').textContent='Lichtfarbe von LED '+(tab==='Front'?'hinten':'vorne')+' übernehmen';
+el('tabs').hidden=!!state.linked;el('power').classList.toggle('active',desiredPower(side()));el('power').setAttribute('aria-pressed',String(!!(d&&d.on)));el('copy').hidden=!!state.linked;el('copy').textContent='Lichtfarbe von LED '+(tab==='Front'?'hinten':'vorne')+' übernehmen';
 el('rgb').classList.toggle('active',view==='rgb');el('white').classList.toggle('active',view==='white');el('wheel').hidden=view!=='rgb';el('whitebox').hidden=view!=='white';
 if(d){if(!drag)mark(d.col.slice(0,3));if(!rangeToken.bri){el('bri').value=Math.max(1,Math.round(d.bri/255*100));el('percent').textContent=el('bri').value+' %';}if(!rangeToken.cct)el('cct').value=d.cct;}
 else{el('marker').hidden=true;el('percent').textContent='–';}
-for(const k of ['main','link','power','copy','bri','cct'])el(k).disabled=!ok;el('wheel').setAttribute('aria-disabled',String(!ok));scheduleFit();
+for(const k of ['main','link','power','copy','bri','cct'])el(k).disabled=!ok||((k==='link'||k==='copy')&&(pending||queue.length>0));el('wheel').setAttribute('aria-disabled',String(!ok));scheduleFit();
 }
+let initialized=false;
 function receive(s){
     if(!s||typeof s!=='object')return;
     const changed=!state||s.token!==state.token;
     state=s;
-    if(s.reason){wantProbe=true;waitingProbe=false;}
+    if(s.reason||s.fault){clearQueue();drag=null;rangeToken={};wantProbe=true;waitingProbe=false;}
     else if(waitingProbe&&s.probe&&s.probe.seq&&s.probe.seq!==probeBaseline){waitingProbe=false;clearTimeout(probeTimer);}
-    if(changed){pending=false;clearTimeout(pendingTimer);drag=null;rangeToken={};if(!s.reason&&!s.fault&&!s.probe){wantProbe=true;probeRetries=0;}}
-    if(changed&&selected())view=selected().col[3]>0?'white':'rgb';
-    render();autoProbe();
+    if(changed){
+        if(pending&&s.token!==ackToken){pending=false;inflight=null;clearTimeout(pendingTimer);if(s.notice!=='Lichtzustand bestätigt'&&s.notice!=='Bedienmodus geändert')queue=[];}
+        if(!s.reason&&!s.fault&&!s.probe){clearQueue();wantProbe=true;probeRetries=0;}
+    }
+    if(!initialized&&selected()){view=selected().col[3]>0?'white':'rgb';initialized=true;}
+    render();autoProbe();pump();
 }
-el('main').onclick=()=>send('main',!Object.values(devices()).some(d=>d&&d.on),'Both');el('link').onclick=()=>send('link',!state.linked);el('power').onclick=()=>{if(selected())send('power',!selected().on);};el('copy').onclick=()=>send('copy',null);
+el('main').onclick=()=>send('main',!desiredPower('Both'),'Both');el('link').onclick=()=>send('link',!state.linked);el('power').onclick=()=>{if(selected())send('power',!desiredPower(side()));};el('copy').onclick=()=>send('copy',null);
 for(const t of ['Front','Rear'])el(t+'-tab').onclick=()=>{tab=t;drag=null;rangeToken={};view=selected()&&selected().col[3]>0?'white':'rgb';render();};
 el('rgb').onclick=()=>{view='rgb';drag=null;rangeToken={};render();};el('white').onclick=()=>{view='white';drag=null;rangeToken={};render();};
 let wheel=el('wheel');wheel.onpointerdown=e=>{if(!allowed())return;drag={token:state.token,side:side(),id:e.pointerId};wheel.setPointerCapture(e.pointerId);mark(wheelColor(e));};
