@@ -102,11 +102,20 @@ trait JVWLControl
                 if(!$ampHeld||!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
                 // No reads or retries under the shared lock. An HTTP timeout is not proof of cancellation.
                 $issued=true;
-                $reply=$this->exchange(array_keys($p['bodies']),$p['bodies']);
+                $this->exchange(array_keys($p['bodies']),$p['bodies']);
                 IPS_SemaphoreLeave($ampLock);$ampHeld=false;
                 if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Übertragung geändert');
-                foreach($p['bodies'] as $side=>$body)if(($reply[$side]??null)!==$p['after'][$side])
-                    throw new RuntimeException('Schreibantwort nicht eindeutig bestätigt: '.$side);
+                // POST replies can be acknowledgments or incomplete state documents.
+                // Confirm actual device state by bounded GETs, never replay a POST.
+                $confirmed=false;
+                foreach([0,60,120] as $delay){
+                    if($delay>0) IPS_Sleep($delay);
+                    if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang während Rückleseprüfung');
+                    $actual=$this->readDevices();
+                    if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Rückleseprüfung geändert');
+                    if($actual===$p['after']){$confirmed=true;break;}
+                }
+                if(!$confirmed)throw new RuntimeException('WLED-Istzustand nach Schreibvorgang nicht eindeutig bestätigt');
             }
             $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
