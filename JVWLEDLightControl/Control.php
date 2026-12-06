@@ -61,6 +61,53 @@ trait JVWLControl
     {
         return $this->exchange(['Front','Rear']);
     }
+    // Fingerprint of the local permission context and native power feedback.
+    // Native values are INVALIDATION signals only, never evidence of AN/AUS.
+    private function centralStamp(array $s): ?string
+    {
+        if(JVWLGuard::reason($s)!==''||!$this->fixedDevices()||!$this->uniqueOwner())return null;
+        try{
+            $stamp=[$s];$ids=[];
+            foreach($s['mapping']??[] as $id)
+                if(IPS_VariableExists($id))$stamp[]=[(int)$id,IPS_GetVariable($id)['VariableChanged']??0];
+            foreach(['PowerVariable','RearPowerVariable'] as $name){
+                $id=(int)IPS_GetProperty((int)$s['ampelInstance'],$name);
+                if(!$this->boolID($id)||in_array($id,$ids,true))return null;
+                $ids[]=$id;
+                $stamp[]=[$id,GetValueBoolean($id),IPS_GetVariable($id)['VariableChanged']??0];
+                $parent=IPS_GetParent($id);$seen=[];
+                if($parent<=0)return null;
+                while($parent>0){
+                    if(isset($seen[$parent])||!IPS_InstanceExists($parent))return null;
+                    $seen[$parent]=true;$info=IPS_GetInstance($parent);
+                    if((int)$info['InstanceStatus']!==102)return null;
+                    $stamp[]=[$parent,(int)$info['InstanceStatus']];
+                    $parent=(int)$info['ConnectionID'];
+                }
+            }
+            return hash('sha256',json_encode($stamp,JSON_THROW_ON_ERROR));
+        }catch(Throwable $e){return null;}
+    }
+    private function storeProbe(array $devices): void
+    {
+        [$s]=$this->local();
+        $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),
+            'devices'=>$devices,'centralStamp'=>$this->centralStamp($s)],JSON_THROW_ON_ERROR));
+    }
+    public function GetCentralLightingState(int $AmpelID): int
+    {
+        [$s]=$this->local();
+        if(($s['ampelInstance']??0)!==$AmpelID||$this->ReadAttributeString('Fault')!=='')return -1;
+        $p=json_decode($this->ReadAttributeString('ProbeData'),true);
+        $stamp=$this->centralStamp($s);
+        if($stamp===null||($p['centralStamp']??null)!==$stamp||!JVWLLighting::usable($p['devices']??[]))return -1;
+        return ($p['devices']['Front']['on']||$p['devices']['Rear']['on'])?1:0;
+    }
+    public function RefreshCentralStatus(int $AmpelID): void
+    {
+        [$s]=$this->local();
+        if(($s['ampelInstance']??0)===$AmpelID&&$this->centralStamp($s)!==null)$this->Probe();
+    }
     private function stillAllowed(string $token,int $amp): bool
     {
         [$s]=$this->local();
@@ -73,7 +120,32 @@ trait JVWLControl
     public function CentralOff(int $AmpelID): bool
     {
         if($AmpelID<=0)return false;
-        return $this->Manual('', $AmpelID);
+        [$s]=$this->local();
+        if(($s['ampelInstance']??0)!==$AmpelID)return false;
+        if(JVWLGuard::reason($s)==='')return $this->Manual('', $AmpelID);
+        // During an actual signal phase only the amp owner can change its
+        // saved manual state. Never queue a subsequent physical OFF.
+        if(!in_array($s['signal']??null,[1,2,3,4],true))return false;
+        $own='JVWLManual'.$this->InstanceID;
+        if(!IPS_SemaphoreEnter($own,0))return false;
+        try{
+            [$now]=$this->local();
+            if(($now['ampelInstance']??0)!==$AmpelID ||
+                !in_array($now['signal']??null,[1,2,3,4],true) ||
+                !$this->ReadPropertyBoolean('EnableExperimentalWrite') ||
+                $this->ReadAttributeString('Fault')!=='' ||
+                !$this->fixedDevices() || !$this->uniqueOwner() ||
+                ($now['configuration']??false)!==true || ($now['enabled']??false)!==true ||
+                ($now['online']??false)!==true ||
+                !JVWLGuard::versionAllowed($now))return false;
+            $mask=json_decode(JVGA_SetCentralOffSnapshot($AmpelID),true);
+            if(!is_array($mask)||count($mask)!==2||!is_bool($mask[0]??null)||!is_bool($mask[1]??null))return false;
+            if(in_array(true,$mask,true))$this->WriteAttributeString('PowerMemory',json_encode($mask,JSON_THROW_ON_ERROR));
+            $this->WriteAttributeString('ProbeData','');
+            $this->WriteAttributeString('Notice','Zentral AUS für Ampel-Rückgabe bestätigt');
+            return true;
+        }catch(Throwable $e){return false;}
+        finally{$this->newRevision();IPS_SemaphoreLeave($own);$this->publish();}
     }
 
     private function Manual(string $json,int $centralAmp=0): bool
@@ -107,7 +179,7 @@ trait JVWLControl
             if(!JVWLLighting::usable($fresh)){$this->WriteAttributeString('ProbeData','');throw new RuntimeException('WLED-Zustand ungültig oder offline');}
             // Stale displayed state must not turn a deliberate ON into an OFF or copy old data.
             if($centralAmp===0 && $fresh!==$previous && !in_array($cmd['op']??null,['rgb','white','brightness'],true)){
-                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$fresh],JSON_THROW_ON_ERROR));
+                $this->storeProbe($fresh);
                 throw new RuntimeException('Istzustand geändert – bitte Bedienung erneut auslösen');
             }
             $p=JVWLLighting::plan($fresh,$cmd,$this->ReadAttributeBoolean('Linked'),$memory);
@@ -129,7 +201,7 @@ trait JVWLControl
                     $actual=$this->readDevices();
                     if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Rückleseprüfung geändert');
                     if(JVWLLighting::usable($actual)){
-                        $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$actual],JSON_THROW_ON_ERROR));
+                        $this->storeProbe($actual);
                         if(JVWLLighting::matches($actual,$p['after'],$p['bodies'])){$confirmed=true;break;}
                     }
                 }
@@ -138,7 +210,7 @@ trait JVWLControl
             }
             $this->WriteAttributeBoolean('Linked',$p['linked']);
             $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
-            $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
+            $this->storeProbe($p['after']);
             $this->WriteAttributeString('Notice','Lichtzustand bestätigt');
             return true;
         }catch(Throwable $e){
