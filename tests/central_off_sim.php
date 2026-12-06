@@ -190,4 +190,7 @@ foreach([1,2,3,4] as $signal){
  resetGlobals();$m=new RgbSim();$m->Probe();$t=$m->uiToken();$m->s['signal']=$signal;
  check(!$m->uiAction(json_encode(['op'=>'power','side'=>'Both','value'=>true,'token'=>$t]))&&$m->posts===[],'ordinary UI blocked by amp '.$signal);
 }
+resetGlobals();$m=new RgbSim();$m->Probe();check($m->GetCentralLightingState(59684)===1,'known prior state');
+$m->mode='offline';$m->uiAction(json_encode(['op'=>'power','side'=>'Both','value'=>false,'token'=>$m->uiToken()]));
+check($m->GetCentralLightingState(59684)===-1,'failed ordinary read must invalidate central observation');
 echo "RGB central-off and ordinary UI checks: $count\n";
