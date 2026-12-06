@@ -38,7 +38,7 @@ class RgbSim {
  private function publish():void{}
  public function Probe():void{
   if(!IPS_SemaphoreEnter('JVWLManual'.$this->InstanceID,0))return;
-  try{$d=$this->readDevices();$this->storeProbe($d);}finally{IPS_SemaphoreLeave('JVWLManual'.$this->InstanceID);}
+  try{$d=$this->readDevices();if(method_exists($this,'storeProbe'))$this->storeProbe($d);else $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>'baseline','devices'=>$d],JSON_THROW_ON_ERROR));}finally{IPS_SemaphoreLeave('JVWLManual'.$this->InstanceID);}
  }
  public function uiToken():string{return $this->token($this->s);}
  private function exchange(array $sides,array $bodies=[],?array &$httpConfirmed=null):array{
