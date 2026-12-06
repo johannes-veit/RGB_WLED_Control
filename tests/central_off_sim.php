@@ -21,7 +21,7 @@ function resetGlobals(){global $locks,$native,$changed,$connections,$rgbInstance
 class RgbSim {
  use JVWLControl { Manual as public uiAction; }
  public int $InstanceID=54139;
- public array $a=['Fault'=>'','Revision'=>'r','ProbeData'=>'','PowerMemory'=>'[true,true]','CentralObservationEpoch'=>'','Linked'=>false];
+ public array $a=['Fault'=>'','Revision'=>'r','ProbeData'=>'','PowerMemory'=>'[true,true]','CentralObservationEpoch'=>'','CentralObservation'=>'','Linked'=>false];
  public array $s=['configuration'=>true,'version'=>'1.2.25','build'=>31,'enabled'=>true,'online'=>true,'signal'=>0,'moving'=>false,'relayIdle'=>true,'endValid'=>true,'warning'=>'','ampelStatus'=>'Ampel inaktiv – Beleuchtung manuell frei','ampelInstance'=>59684,'mapping'=>['Signal'=>21125]];
  public array $devices=[],$posts=[]; public int $reads=0;public bool $enabled=true;public string $mode='';
  public function __construct(){
@@ -47,6 +47,9 @@ class RgbSim {
    $this->reads++;$out=$this->devices;
    if($this->mode==='offline')$out['Rear']=null;
    if($this->mode==='startDuringGet'){$this->s['signal']=1;$this->s['moving']=true;$changed[21125]++;}
+   if($this->mode==='manualDuringPassiveGet'){
+    $this->mode='';$this->uiAction(json_encode(['op'=>'power','side'=>'Front','value'=>false,'token'=>$this->uiToken()]));
+   }
    if($this->mode==='nativeDuringGet'){$native[29605]=!$native[29605];$changed[29605]++;}
    return $out;
   }
@@ -128,4 +131,16 @@ check(count($m->posts)===1,'no extra POST to unexpectedly lit side');
 resetGlobals();$m=new RgbSim();$m->Probe();$before=$m->a;$token=$m->uiToken();
 $m->RefreshCentralStatus(59684);
 check($m->uiToken()===$token&&$m->a['ProbeData']===$before['ProbeData']&&$m->a['PowerMemory']===$before['PowerMemory']&&$m->a['Linked']===$before['Linked'],'status read must not modify manual UI state');
+check($m->GetCentralLightingState(59684)===1,'passive read status valid');
+$m->mode='offline';$m->RefreshCentralStatus(59684);
+check($m->GetCentralLightingState(59684)===-1&&$m->a['ProbeData']===$before['ProbeData']&&$m->uiToken()===$token,'passive read failure does not alter UI');
+resetGlobals();$m=new RgbSim();$m->devices['Rear']['on']=false;$m->Probe();$m->mode='manualDuringPassiveGet';
+$m->RefreshCentralStatus(59684);
+check($m->devices['Front']['on']===false&&count($m->posts)===1,'manual ON/OFF not blocked by passive read');
+check($m->GetCentralLightingState(59684)===0,'older passive read cannot overwrite newer manual state');
+check($locks===[],'passive and manual locks released');
+resetGlobals();$m=new RgbSim();$m->Probe();$token=$m->uiToken();$locks['JVWLManual54139']=true;$reads=$m->reads;
+$m->RefreshCentralStatus(59684);
+check($m->reads===$reads&&$m->uiToken()===$token,'passive read yields to active manual operation');
+unset($locks['JVWLManual54139']);
 echo "RGB central-off checks: $count\n";
