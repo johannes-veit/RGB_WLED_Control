@@ -11,7 +11,10 @@ final class JVWLGuard
     public static function reason(array $s): string
     {
         if (($s['configuration'] ?? false)!==true) return 'Konfiguration oder Zuordnung ungültig';
-        if (($s['version'] ?? '')!=='1.2.23'||($s['build']??null)!==29) return 'Ampelversion nicht bestätigt';
+        // 1.2.24 changed only the gate tile; 1.2.25 adds an optional central-off
+        // interface using the existing manual and watchdog semaphores.
+        if (!in_array([$s['version']??null,$s['build']??null],
+            [['1.2.23',29],['1.2.24',30],['1.2.25',31]],true)) return 'Ampelversion nicht bestätigt';
         if (($s['enabled'] ?? false)!==true) return 'Ampel/Watchdog nicht aktiv';
         if (($s['online'] ?? false)!==true) return 'Torrückmeldung offline';
         if (($s['signal'] ?? null)!==0) return 'Ampel aktiv oder Signal ungültig';
