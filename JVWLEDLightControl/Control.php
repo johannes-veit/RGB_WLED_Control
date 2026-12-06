@@ -67,7 +67,7 @@ trait JVWLControl
     {
         if(JVWLGuard::reason($s)!==''||!$this->fixedDevices()||!$this->uniqueOwner())return null;
         try{
-            $stamp=[$s];$ids=[];
+            $stamp=[$s,$this->ReadAttributeString('CentralObservationEpoch')];$ids=[];
             foreach($s['mapping']??[] as $id)
                 if(IPS_VariableExists($id))$stamp[]=[(int)$id,IPS_GetVariable($id)['VariableChanged']??0];
             foreach(['PowerVariable','RearPowerVariable'] as $name){
@@ -100,8 +100,15 @@ trait JVWLControl
         if(($s['ampelInstance']??0)!==$AmpelID||$this->ReadAttributeString('Fault')!=='')return -1;
         $p=json_decode($this->ReadAttributeString('ProbeData'),true);
         $stamp=$this->centralStamp($s);
-        if($stamp===null||($p['centralStamp']??null)!==$stamp||!JVWLLighting::usable($p['devices']??[]))return -1;
+        if($stamp===null||($p['centralStamp']??null)!==$stamp||!JVWLLighting::usable($p['devices']??[]) ||
+            !is_bool($p['devices']['Front']['on']??null)||!is_bool($p['devices']['Rear']['on']??null))return -1;
         return ($p['devices']['Front']['on']||$p['devices']['Rear']['on'])?1:0;
+    }
+    public function InvalidateCentralStatus(int $AmpelID): void
+    {
+        [$s]=$this->local();
+        if(($s['ampelInstance']??0)===$AmpelID)
+            $this->WriteAttributeString('CentralObservationEpoch',bin2hex(random_bytes(12)));
     }
     public function RefreshCentralStatus(int $AmpelID): void
     {
@@ -191,6 +198,8 @@ trait JVWLControl
                 $issued=true;
                 $this->exchange(array_keys($p['bodies']),$p['bodies'],$httpConfirmed);
                 IPS_SemaphoreLeave($ampLock);$ampHeld=false;
+                if($centralAmp>0&&(count($httpConfirmed)!==count($p['bodies'])||in_array(false,$httpConfirmed,true)))
+                    throw new RuntimeException('Zentral AUS: HTTP-Transport nicht bestätigt');
                 if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Übertragung geändert');
                 // POST replies can be acknowledgments or incomplete state documents.
                 // Confirm actual device state by bounded GETs, never replay a POST.
