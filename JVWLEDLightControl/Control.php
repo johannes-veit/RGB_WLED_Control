@@ -67,9 +67,12 @@ trait JVWLControl
     {
         $this->lastReadCentralStamp=null;
         $before=$this->observationStamp();
-        $devices=$this->exchange(['Front','Rear']);
+        try{$devices=$this->exchange(['Front','Rear']);}
+        catch(Throwable $e){$this->WriteAttributeString('CentralObservation','');throw $e;}
         $after=$this->observationStamp();
         if($before!==null&&$before===$after)$this->lastReadCentralStamp=$after;
+        if($this->lastReadCentralStamp===null||!JVWLLighting::usable($devices))
+            $this->WriteAttributeString('CentralObservation','');
         return $devices;
     }
     // Fingerprint of the local permission context and native power feedback.
