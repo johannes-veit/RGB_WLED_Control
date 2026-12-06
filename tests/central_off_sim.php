@@ -143,4 +143,50 @@ resetGlobals();$m=new RgbSim();$m->Probe();$token=$m->uiToken();$locks['JVWLManu
 $m->RefreshCentralStatus(59684);
 check($m->reads===$reads&&$m->uiToken()===$token,'passive read yields to active manual operation');
 unset($locks['JVWLManual54139']);
-echo "RGB central-off checks: $count\n";
+// Regression: ordinary UI actions, not just central OFF.
+foreach([false,true] as $linked)foreach(['Front','Rear','Both'] as $side)foreach(['power','brightness','rgb','white'] as $op){
+ resetGlobals();$m=new RgbSim();$m->a['Linked']=$linked;$m->devices['Rear']['on']=false;
+ $m->Probe();$before=$m->devices;
+ $val=match($op){'power'=>false,'brightness'=>177,'rgb'=>[12,34,56],'white'=>201};
+ $targets=$linked||$side==='Both'?['Front','Rear']:[$side];
+ $expected=$before;
+ foreach($targets as $t){
+  if($op==='power')$expected[$t]['on']=false;
+  elseif($op==='brightness')$expected[$t]['bri']=177;
+  elseif($op==='rgb')$expected[$t]['col']=[12,34,56,0];
+  else{$expected[$t]['col']=[0,0,0,255];$expected[$t]['cct']=201;}
+ }
+ check($m->uiAction(json_encode(['op'=>$op,'side'=>$side,'value'=>$val,'token'=>$m->uiToken()])),'ordinary UI '.$op);
+ check($m->devices===$expected,'ordinary UI physical result '.$op);
+ check($m->a['Linked']===$linked&&$locks===[],'ordinary UI mode and locks '.$op);
+}
+foreach(['Front','Rear'] as $side){
+ resetGlobals();$m=new RgbSim();$m->devices['Rear']['col']=[91,21,6,0];$m->devices['Rear']['cct']=211;$m->devices['Rear']['bri']=230;$m->devices['Rear']['on']=false;$m->Probe();
+ $expected=$m->devices;$source=$side==='Front'?'Rear':'Front';
+ foreach(['col','cct'] as $key)$expected[$side][$key]=$expected[$source][$key];
+ check($m->uiAction(json_encode(['op'=>'copy','side'=>$side,'token'=>$m->uiToken()])),'copy '.$side);
+ check($m->devices===$expected,'copy preserves own power and brightness');
+ $n=count($m->posts);$reads=$m->reads;
+ check($m->uiAction(json_encode(['op'=>'link','value'=>true,'token'=>$m->uiToken()])),'link on');
+ check($m->a['Linked']===true&&count($m->posts)===$n&&$m->reads===$reads,'link is local only');
+ check(!$m->uiAction(json_encode(['op'=>'copy','side'=>$side,'token'=>$m->uiToken()])),'linked copy refused');
+ check($m->uiAction(json_encode(['op'=>'link','value'=>false,'token'=>$m->uiToken()])),'link off');
+ check($m->a['Linked']===false&&count($m->posts)===$n,'unlink is local only');
+}
+foreach([false,true] as $linked)foreach([false,true] as $f)foreach([false,true] as $r){
+ resetGlobals();$m=new RgbSim();$m->a['Linked']=$linked;$m->devices['Front']['on']=$f;$m->devices['Rear']['on']=$r;$m->Probe();
+ check($m->uiAction(json_encode(['op'=>'main','side'=>'Both','value'=>false,'token'=>$m->uiToken()])),'ordinary main OFF');
+ check(!$m->devices['Front']['on']&&!$m->devices['Rear']['on'],'ordinary main both off');
+ check($m->uiAction(json_encode(['op'=>'main','side'=>'Both','value'=>true,'token'=>$m->uiToken()])),'ordinary main ON');
+ $expected=$linked||(!$f&&!$r)?[true,true]:[$f,$r];
+ check([$m->devices['Front']['on'],$m->devices['Rear']['on']]===$expected,'ordinary main power memory');
+}
+resetGlobals();$m=new RgbSim();$m->Probe();$stale=$m->uiToken();
+check($m->uiAction(json_encode(['op'=>'brightness','side'=>'Front','value'=>125,'token'=>$stale])),'initial valid command');
+$n=count($m->posts);
+check(!$m->uiAction(json_encode(['op'=>'brightness','side'=>'Front','value'=>150,'token'=>$stale]))&&count($m->posts)===$n,'stale UI token still rejected');
+foreach([1,2,3,4] as $signal){
+ resetGlobals();$m=new RgbSim();$m->Probe();$t=$m->uiToken();$m->s['signal']=$signal;
+ check(!$m->uiAction(json_encode(['op'=>'power','side'=>'Both','value'=>true,'token'=>$t]))&&$m->posts===[],'ordinary UI blocked by amp '.$signal);
+}
+echo "RGB central-off and ordinary UI checks: $count\n";
