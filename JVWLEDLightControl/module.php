@@ -24,6 +24,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         $this->RegisterAttributeString('Last','');
         $this->RegisterAttributeString('ProbeData','');
         $this->RegisterAttributeString('CentralObservationEpoch','');
+        $this->RegisterAttributeString('CentralObservation','');
         $this->RegisterAttributeBoolean('Linked',false);
         $this->RegisterAttributeString('PowerMemory','[true,true]');
         $this->RegisterAttributeString('Revision','');
@@ -102,6 +103,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         $this->RegisterVariableString('Status','Status',[],0);
         $this->RegisterVariableString('Diagnose','Diagnose',[],1);
         $this->WriteAttributeString('ProbeData','');
+        $this->WriteAttributeString('CentralObservation','');
         $this->WriteAttributeString('Revision',bin2hex(random_bytes(12)));
         $old=json_decode($this->ReadAttributeString('Subscriptions'),true)?:[];
         [, $ids]=$this->local();
@@ -156,11 +158,13 @@ class JVWLEDLightControl extends IPSModuleStrict
                 $this->newRevision();
             }else{
                 $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>[]],JSON_THROW_ON_ERROR));
+                $this->WriteAttributeString('CentralObservation','');
                 $this->newRevision();
             }
         } catch(Throwable $e){
             // A failed opening read must not leave the old values write-enabled.
             $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>[]],JSON_THROW_ON_ERROR));
+                $this->WriteAttributeString('CentralObservation','');
             $this->WriteAttributeString('Notice','Abfrage fehlgeschlagen: '.$e->getMessage());
             $this->newRevision();
         }
