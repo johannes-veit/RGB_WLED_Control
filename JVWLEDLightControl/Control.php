@@ -2,6 +2,7 @@
 declare(strict_types=1);
 trait JVWLControl
 {
+    private ?string $lastReadCentralStamp=null;
     private function fixedDevices(): bool
     {
         // JVAmpel 1.2.23 has these exact devices hardcoded. No arbitrary write destinations.
@@ -57,9 +58,19 @@ trait JVWLControl
         }
         return $out;
     }
+    private function observationStamp(): ?string
+    {
+        try { [$s]=$this->local();return $this->centralStamp($s); }
+        catch(Throwable $e){return null;}
+    }
     private function readDevices(): array
     {
-        return $this->exchange(['Front','Rear']);
+        $this->lastReadCentralStamp=null;
+        $before=$this->observationStamp();
+        $devices=$this->exchange(['Front','Rear']);
+        $after=$this->observationStamp();
+        if($before!==null&&$before===$after)$this->lastReadCentralStamp=$after;
+        return $devices;
     }
     // Fingerprint of the local permission context and native power feedback.
     // Native values are INVALIDATION signals only, never evidence of AN/AUS.
@@ -90,9 +101,10 @@ trait JVWLControl
     }
     private function storeProbe(array $devices): void
     {
-        [$s]=$this->local();
+        $stamp=$this->observationStamp();
+        if($stamp!==$this->lastReadCentralStamp)$stamp=null;
         $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),
-            'devices'=>$devices,'centralStamp'=>$this->centralStamp($s)],JSON_THROW_ON_ERROR));
+            'devices'=>$devices,'centralStamp'=>$stamp],JSON_THROW_ON_ERROR));
     }
     public function GetCentralLightingState(int $AmpelID): int
     {
