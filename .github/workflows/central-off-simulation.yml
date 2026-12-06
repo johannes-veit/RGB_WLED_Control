@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: php -l JVWLEDLightControl/module.php && php -l JVWLEDLightControl/Guard.php && php tests/guard.php
+      - run: php -l JVWLEDLightControl/module.php && php -l JVWLEDLightControl/Guard.php && php tests/guard.php && php -l JVWLEDLightControl/Control.php && php tests/central_off_sim.php
