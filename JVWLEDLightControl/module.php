@@ -23,6 +23,7 @@ class JVWLEDLightControl extends IPSModuleStrict
         $this->RegisterAttributeString('Subscriptions','[]');
         $this->RegisterAttributeString('Last','');
         $this->RegisterAttributeString('ProbeData','');
+        $this->RegisterAttributeString('CentralObservationEpoch','');
         $this->RegisterAttributeBoolean('Linked',false);
         $this->RegisterAttributeString('PowerMemory','[true,true]');
         $this->RegisterAttributeString('Revision','');
