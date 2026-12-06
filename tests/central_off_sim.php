@@ -58,6 +58,7 @@ class RgbSim {
     if(isset($body['seg'])){$this->devices[$side]['col']=$body['seg'][0]['col'][0];$this->devices[$side]['cct']=$body['seg'][0]['cct'];}
    }
   }
+  if($this->mode==='unwrittenTurnsOn')$this->devices['Rear']['on']=true;
   if($this->mode==='startDuringPost'){$this->s['signal']=3;$this->s['moving']=true;$changed[21125]++;}
   return [];
  }
@@ -119,4 +120,12 @@ for($i=0;$i<1000;$i++){
 resetGlobals();$m=new RgbSim();$m->Probe();
 check($m->uiAction(json_encode(['op'=>'rgb','side'=>'Front','value'=>[12,34,56],'token'=>$m->uiToken()])),'normal UI RGB still works');
 check($m->devices['Front']['col']===[12,34,56,0],'normal UI RGB verified');
+// Adversarial regressions: these must hold even when only one side was written.
+resetGlobals();$m=new RgbSim();$m->devices['Rear']['on']=false;$m->mode='unwrittenTurnsOn';
+$ok=$m->CentralOff(59684);
+check(!$ok,'Central OFF must reject if initially-off side is now ON');
+check(count($m->posts)===1,'no extra POST to unexpectedly lit side');
+resetGlobals();$m=new RgbSim();$m->Probe();$before=$m->a;$token=$m->uiToken();
+$m->RefreshCentralStatus(59684);
+check($m->uiToken()===$token&&$m->a['ProbeData']===$before['ProbeData']&&$m->a['PowerMemory']===$before['PowerMemory']&&$m->a['Linked']===$before['Linked'],'status read must not modify manual UI state');
 echo "RGB central-off checks: $count\n";
