@@ -103,29 +103,63 @@ trait JVWLControl
     {
         $stamp=$this->observationStamp();
         if($stamp!==$this->lastReadCentralStamp)$stamp=null;
+        // Keep the established UI probe payload unchanged.
         $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),
-            'devices'=>$devices,'centralStamp'=>$stamp],JSON_THROW_ON_ERROR));
+            'devices'=>$devices],JSON_THROW_ON_ERROR));
+        $this->storeCentralObservation($devices,$stamp);
+    }
+    private function storeCentralObservation(array $devices,?string $stamp): void
+    {
+        if($stamp===null||!JVWLLighting::usable($devices)||
+            !is_bool($devices['Front']['on']??null)||!is_bool($devices['Rear']['on']??null)){
+            $this->WriteAttributeString('CentralObservation','');
+            return;
+        }
+        $this->WriteAttributeString('CentralObservation',json_encode(['stamp'=>$stamp,
+            'state'=>($devices['Front']['on']||$devices['Rear']['on'])?1:0,'at'=>time()],JSON_THROW_ON_ERROR));
     }
     public function GetCentralLightingState(int $AmpelID): int
     {
         [$s]=$this->local();
         if(($s['ampelInstance']??0)!==$AmpelID||$this->ReadAttributeString('Fault')!=='')return -1;
-        $p=json_decode($this->ReadAttributeString('ProbeData'),true);
+        $p=json_decode($this->ReadAttributeString('CentralObservation'),true);
         $stamp=$this->centralStamp($s);
-        if($stamp===null||($p['centralStamp']??null)!==$stamp||!JVWLLighting::usable($p['devices']??[]) ||
-            !is_bool($p['devices']['Front']['on']??null)||!is_bool($p['devices']['Rear']['on']??null))return -1;
-        return ($p['devices']['Front']['on']||$p['devices']['Rear']['on'])?1:0;
+        if($stamp===null||($p['stamp']??null)!==$stamp||!in_array($p['state']??null,[0,1],true))return -1;
+        return $p['state'];
     }
     public function InvalidateCentralStatus(int $AmpelID): void
     {
         [$s]=$this->local();
-        if(($s['ampelInstance']??0)===$AmpelID)
+        if(($s['ampelInstance']??0)===$AmpelID){
             $this->WriteAttributeString('CentralObservationEpoch',bin2hex(random_bytes(12)));
+            $this->WriteAttributeString('CentralObservation','');
+        }
     }
     public function RefreshCentralStatus(int $AmpelID): void
     {
-        [$s]=$this->local();
-        if(($s['ampelInstance']??0)===$AmpelID&&$this->centralStamp($s)!==null)$this->Probe();
+        // Passive status reads never call Probe(), change its UI token, or hold
+        // the manual/write semaphore during network I/O.
+        $reader='JVWLCentralRead'.$this->InstanceID;
+        $manual='JVWLManual'.$this->InstanceID;
+        if(!IPS_SemaphoreEnter($reader,0))return;
+        try{
+            if(!IPS_SemaphoreEnter($manual,0))return;
+            try{
+                [$s]=$this->local();$before=$this->centralStamp($s);
+                if(($s['ampelInstance']??0)!==$AmpelID||$before===null)return;
+                $revision=$this->ReadAttributeString('Revision');
+            }finally{IPS_SemaphoreLeave($manual);}
+            try{$devices=$this->exchange(['Front','Rear']);}catch(Throwable $e){$devices=[];}
+            if(!IPS_SemaphoreEnter($manual,0))return;
+            try{
+                [$now]=$this->local();$after=$this->centralStamp($now);
+                if($revision!==$this->ReadAttributeString('Revision')||
+                    ($now['ampelInstance']??0)!==$AmpelID)return;
+                $this->storeCentralObservation($devices,$after!==null&&$before===$after?$after:null);
+            }finally{IPS_SemaphoreLeave($manual);}
+        }catch(Throwable $e){
+            // A status-only fault must not affect the manual UI or its guard.
+        }finally{IPS_SemaphoreLeave($reader);}
     }
     private function stillAllowed(string $token,int $amp): bool
     {
@@ -161,6 +195,7 @@ trait JVWLControl
             if(!is_array($mask)||count($mask)!==2||!is_bool($mask[0]??null)||!is_bool($mask[1]??null))return false;
             if(in_array(true,$mask,true))$this->WriteAttributeString('PowerMemory',json_encode($mask,JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('ProbeData','');
+            $this->WriteAttributeString('CentralObservation','');
             $this->WriteAttributeString('Notice','Zentral AUS für Ampel-Rückgabe bestätigt');
             return true;
         }catch(Throwable $e){return false;}
@@ -208,6 +243,7 @@ trait JVWLControl
                 if(!$ampHeld||!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
                 // No reads or retries under the shared lock. An HTTP timeout is not proof of cancellation.
                 $issued=true;
+                $this->WriteAttributeString('CentralObservation','');
                 $this->exchange(array_keys($p['bodies']),$p['bodies'],$httpConfirmed);
                 IPS_SemaphoreLeave($ampLock);$ampHeld=false;
                 if($centralAmp>0&&(count($httpConfirmed)!==count($p['bodies'])||in_array(false,$httpConfirmed,true)))
@@ -223,7 +259,8 @@ trait JVWLControl
                     if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Torstatus während Rückleseprüfung geändert');
                     if(JVWLLighting::usable($actual)){
                         $this->storeProbe($actual);
-                        if(JVWLLighting::matches($actual,$p['after'],$p['bodies'])){$confirmed=true;break;}
+                        if(JVWLLighting::matches($actual,$p['after'],$p['bodies'])&&
+                            ($centralAmp===0||(($actual['Front']['on']??null)===false&&($actual['Rear']['on']??null)===false))){$confirmed=true;break;}
                     }
                 }
                 if(!$confirmed)throw new RuntimeException('WLED-Zielzustand nicht bestätigt – Istzustand neu lesen');
@@ -236,11 +273,12 @@ trait JVWLControl
             return true;
         }catch(Throwable $e){
             $this->WriteAttributeString('Notice',$e->getMessage());
-            if($centralAmp>0)$this->WriteAttributeString('ProbeData','');
+            if($centralAmp>0){$this->WriteAttributeString('ProbeData','');$this->WriteAttributeString('CentralObservation','');}
             if($issued){
                 // A completed HTTP exchange is not an outstanding write. Recover by GET only.
                 // Unknown transport outcome remains latched: a delayed POST could defeat the amp.
                 $this->WriteAttributeString('ProbeData','');
+                $this->WriteAttributeString('CentralObservation','');
                 if(count($httpConfirmed)!==count($p['bodies']??[])||in_array(false,$httpConfirmed,true))
                     $this->WriteAttributeString('Fault','Schreibtransport unklar – Testbetrieb gesperrt. Keine automatische Wiederholung.');
             }
