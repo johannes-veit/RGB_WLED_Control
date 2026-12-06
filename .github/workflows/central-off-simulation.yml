@@ -10,4 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: php -l JVWLEDLightControl/module.php && php -l JVWLEDLightControl/Guard.php && php tests/guard.php && php -l JVWLEDLightControl/Control.php && php tests/central_off_sim.php
+      - name: Production differential simulation
+        run: |
+          git show origin/main:JVWLEDLightControl/Control.php > /tmp/production-control.php
+          JVWL_TEST_CONTROL=/tmp/production-control.php php tests/compatibility_sim.php > /tmp/production.json
+          php tests/compatibility_sim.php > /tmp/candidate.json
+          cat /tmp/production.json /tmp/candidate.json
+          diff -u /tmp/production.json /tmp/candidate.json
