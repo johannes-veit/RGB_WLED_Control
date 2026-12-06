@@ -150,7 +150,7 @@ class JVWLEDLightControl extends IPSModuleStrict
             $out=$this->readDevices();
             [$now]=$this->local();
             if(JVWLGuard::reason($now)===''&&$token===$this->token($now)){
-                $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$out],JSON_THROW_ON_ERROR));
+                $this->storeProbe($out);
                 $this->WriteAttributeString('Notice',JVWLLighting::usable($out)?'Istzustände bestätigt':'Geräte oder Beleuchtungszustand nicht bestätigt');
                 $this->newRevision();
             }else{
