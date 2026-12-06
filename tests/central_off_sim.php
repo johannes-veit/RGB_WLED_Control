@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../JVWLEDLightControl/Guard.php';
 require __DIR__.'/../JVWLEDLightControl/Lighting.php';
-require __DIR__.'/../JVWLEDLightControl/Control.php';
+require getenv('JVWL_TEST_CONTROL') ?: __DIR__.'/../JVWLEDLightControl/Control.php';
 $locks=[];$count=0;$native=[29605=>false,16055=>false];$changed=[29605=>1,16055=>1,21125=>1];$connections=[12345=>102,12346=>102];$rgbInstances=[54139];$snapshotMask=[true,false];$snapshotCalls=0;
 function check($ok,$msg){global $count;$count++;if(!$ok)throw new RuntimeException($msg);}
 function IPS_SemaphoreEnter($name,$timeout){global $locks;if(isset($locks[$name]))return false;$locks[$name]=true;return true;}
@@ -66,6 +66,7 @@ class RgbSim {
   return [];
  }
 }
+if(defined('JVWL_COMPAT_HARNESS'))return;
 foreach([false,true] as $f)foreach([false,true] as $r)foreach([false,true] as $linked){
  resetGlobals();$m=new RgbSim();$m->a['Linked']=$linked;$m->devices['Front']['on']=$f;$m->devices['Rear']['on']=$r;
  $native=[29605=>!$f,16055=>!$r]; // independently stale
