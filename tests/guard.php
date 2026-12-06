@@ -4,6 +4,11 @@ require __DIR__.'/../JVWLEDLightControl/Guard.php';
 $good=['configuration'=>true,'version'=>'1.2.23','build'=>29,'enabled'=>true,'online'=>true,'signal'=>0,'moving'=>false,'relayIdle'=>true,'endValid'=>true,'warning'=>'','ampelStatus'=>JVWLGuard::FREE[0]];
 function check(bool $ok):void{if(!$ok)throw new RuntimeException('Test failed');}
 check(JVWLGuard::reason($good)==='');
+foreach ([['1.2.23',29],['1.2.24',30],['1.2.25',31],['1.2.24',29],['1.2.25',30],['1.2.26',32]] as [$version,$build]) {
+    $candidate=$good;$candidate['version']=$version;$candidate['build']=$build;
+    check((JVWLGuard::reason($candidate)==='')===in_array([$version,$build],[['1.2.23',29],['1.2.24',30],['1.2.25',31]],true));
+    $candidate['signal']=1;check(JVWLGuard::reason($candidate)!=='');
+}
 foreach($good as $key=>$v){$bad=$good;$bad[$key]=null;check(JVWLGuard::reason($bad)!=='');}
 for($i=1;$i<=4;$i++){ $bad=$good;$bad['signal']=$i;check(JVWLGuard::reason($bad)!=='');}
 foreach(['Automatik AUS','Tor-Shelly nicht erreichbar; Ampel inaktiv – Beleuchtung manuell frei','Beleuchtung: Wiederherstellung ausstehend'] as $status){$bad=$good;$bad['ampelStatus']=$status;check(JVWLGuard::reason($bad)!=='');}
