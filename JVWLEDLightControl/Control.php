@@ -68,31 +68,45 @@ trait JVWLControl
             $this->fixedDevices()&&$this->uniqueOwner()&&($s['ampelInstance']??0)===$amp&&
             JVWLGuard::reason($s)===''&&hash_equals($this->token($s),$token);
     }
-    private function Manual(string $json): void
+    /** Explicit central OFF uses the same planner, write guard, locks and readback
+     * as the manual main switch. No queued execution or replay. */
+    public function CentralOff(int $AmpelID): bool
+    {
+        if($AmpelID<=0)return false;
+        return $this->Manual('', $AmpelID);
+    }
+
+    private function Manual(string $json,int $centralAmp=0): bool
     {
         $own='JVWLManual'.$this->InstanceID;
-        if(!IPS_SemaphoreEnter($own,0))return;
+        if(!IPS_SemaphoreEnter($own,0))return false;
         $issued=false;$httpConfirmed=[];$ampLock=null;$ampHeld=false;
         try{
-            $cmd=json_decode($json,true,16,JSON_THROW_ON_ERROR);
+            [$s]=$this->local();$amp=(int)($s['ampelInstance']??0);
+            if($centralAmp>0){
+                if($amp!==$centralAmp)throw new RuntimeException('Falsche Ampelzuordnung');
+                $cmd=['op'=>'main','side'=>'Both','value'=>false,'token'=>$this->token($s)];
+            }else{
+                $cmd=json_decode($json,true,16,JSON_THROW_ON_ERROR);
+            }
             if(!is_array($cmd)||!is_string($cmd['token']??null))throw new InvalidArgumentException('Ungültiger Befehl');
-            $token=$cmd['token'];[$s]=$this->local();$amp=(int)($s['ampelInstance']??0);
+            $token=$cmd['token'];
             if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang oder alte Bedienung – Befehl verworfen');
             $previous=json_decode($this->ReadAttributeString('ProbeData'),true)['devices']??[];
-            if(!JVWLLighting::usable($previous))throw new RuntimeException('Zuerst Istzustand prüfen');
+            if($centralAmp===0&&!JVWLLighting::usable($previous))throw new RuntimeException('Zuerst Istzustand prüfen');
             $memory=json_decode($this->ReadAttributeString('PowerMemory'),true)?:[true,true];
             // Logical linking is local only, never touches the WLED network.
             if(($cmd['op']??null)==='link'){
                 $p=JVWLLighting::plan($previous,$cmd,$this->ReadAttributeBoolean('Linked'),$memory);
                 $this->WriteAttributeBoolean('Linked',$p['linked']);
                 $this->WriteAttributeString('Notice','Bedienmodus geändert');
-                $this->newRevision();return;
+                $this->newRevision();return true;
             }
             $fresh=$this->readDevices();
             if(!$this->stillAllowed($token,$amp))throw new RuntimeException('Ampelvorrang – Befehl verworfen');
             if(!JVWLLighting::usable($fresh)){$this->WriteAttributeString('ProbeData','');throw new RuntimeException('WLED-Zustand ungültig oder offline');}
             // Stale displayed state must not turn a deliberate ON into an OFF or copy old data.
-            if($fresh!==$previous && !in_array($cmd['op']??null,['rgb','white','brightness'],true)){
+            if($centralAmp===0 && $fresh!==$previous && !in_array($cmd['op']??null,['rgb','white','brightness'],true)){
                 $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$fresh],JSON_THROW_ON_ERROR));
                 throw new RuntimeException('Istzustand geändert – bitte Bedienung erneut auslösen');
             }
@@ -126,8 +140,10 @@ trait JVWLControl
             $this->WriteAttributeString('PowerMemory',json_encode($p['memory'],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('ProbeData',json_encode(['at'=>time(),'seq'=>bin2hex(random_bytes(12)),'devices'=>$p['after']],JSON_THROW_ON_ERROR));
             $this->WriteAttributeString('Notice','Lichtzustand bestätigt');
+            return true;
         }catch(Throwable $e){
             $this->WriteAttributeString('Notice',$e->getMessage());
+            if($centralAmp>0)$this->WriteAttributeString('ProbeData','');
             if($issued){
                 // A completed HTTP exchange is not an outstanding write. Recover by GET only.
                 // Unknown transport outcome remains latched: a delayed POST could defeat the amp.
@@ -135,6 +151,7 @@ trait JVWLControl
                 if(count($httpConfirmed)!==count($p['bodies']??[])||in_array(false,$httpConfirmed,true))
                     $this->WriteAttributeString('Fault','Schreibtransport unklar – Testbetrieb gesperrt. Keine automatische Wiederholung.');
             }
+            return false;
         }finally{
             if($ampHeld)IPS_SemaphoreLeave($ampLock);
             $this->newRevision();IPS_SemaphoreLeave($own);$this->publish();
