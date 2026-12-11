@@ -39,3 +39,7 @@ Smartphone: größere Touchflächen, kleinere seitliche Innenabstände, maximale
 
 ### Visualisierung v0.2.4
 Beim Öffnen der Kachel und beim erneuten Sichtbarwerden nach App-Wechsel werden beide Geräte einmal parallel gelesen. Ist die Ampel aktiv, erfolgt die Abfrage erst nach bestätigter Freigabe, solange die Kachel sichtbar ist. Kein zyklisches WLED-Polling. Der Aktualisierungsbutton entfällt in der Kachel, bleibt als Installationsdiagnose im Instanzformular. Bedienung bleibt bis zur frischen Abfrage gesperrt. Fehlgeschlagene Abfragen deaktivieren die Schreibfreigabe. Kein WLED-Schreibbefehl aus der automatischen Abfrage. Die reale Symcon-SDK-Anbindung ist vor Ort zu bestätigen.
+
+## v0.2.10 / Build 14 – Kompatibilität JVGaragentor 1.2.26
+
+Die geprüfte Kombination 1.2.26 / Build 32 ist zusätzlich freigegeben. Der Garagentor-Commit 33120ef8 ändert nur den LCN-C1-Kurzbefehl des Schiebetors; die Ampel-Schnittstelle bleibt unverändert. Bestehende Instanzeinstellungen, Schreibfreigabe, Ampelvorrang, Endlagenprüfung und Fehlerverriegelung bleiben unverändert. Unbekannte Versions-/Build-Kombinationen bleiben gesperrt. Kein Fahr- oder Lichtbefehl beim Update. Regressionstests für die neue Kombination und sämtliche lokalen Sperrbedingungen ergänzt.
